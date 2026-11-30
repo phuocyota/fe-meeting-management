@@ -102,7 +102,39 @@ function MediaControl({ source, allowed, label, report, enabled }) {
 
 function VideoStage({ view, mode }) {
   const stage = useRef(null)
+  const focusArea = useRef(null)
   const [size, setSize] = useState(null)
+  const [stripCollapsed, setStripCollapsed] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    function sync() {
+      if (!document.fullscreenElement) setExpanded(false)
+    }
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  useEffect(() => {
+    if (!expanded || document.fullscreenElement) return
+    // Pseudo-fullscreen fallback (iOS Safari…): Esc thoát chế độ mở rộng.
+    function onKey(event) {
+      if (event.key === 'Escape') setExpanded(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [expanded])
+  async function toggleExpanded() {
+    if (expanded) {
+      if (document.fullscreenElement)
+        await document.exitFullscreen().catch(() => {})
+      setExpanded(false)
+      return
+    }
+    setExpanded(true)
+    const target = focusArea.current
+    if (target?.requestFullscreen) {
+      await target.requestFullscreen().catch(() => {})
+    }
+  }
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect))
@@ -131,6 +163,9 @@ function VideoStage({ view, mode }) {
       (track) => track.participant.identity === speakers[0]?.identity,
     ) || cameras[0]
   const focused = screens.length > 0 || mode === 'speaker'
+  // Thoát mở rộng khi không còn ai trình chiếu / rời chế độ người nói
+  // (phần tử fullscreen bị gỡ nên trình duyệt tự thoát fullscreen thật).
+  if (!focused && expanded) setExpanded(false)
   const hands = [...view.participants]
     .filter((person) => person.handRaisedAt)
     .sort((a, b) => Date.parse(a.handRaisedAt) - Date.parse(b.handRaisedAt))
@@ -206,6 +241,36 @@ function VideoStage({ view, mode }) {
       }
     }
   }
+  const gridHidden = focused && (stripCollapsed || expanded)
+  const stageTools = (
+    <div className="stage-tools">
+      {thumbnails.length > 0 && !expanded && (
+        <button
+          type="button"
+          className="stage-tool"
+          aria-expanded={!stripCollapsed}
+          aria-controls="camera-grid"
+          title={stripCollapsed ? 'Hiện hàng camera' : 'Thu gọn hàng camera'}
+          onClick={() => setStripCollapsed(!stripCollapsed)}
+        >
+          <Icon name={stripCollapsed ? 'chevronUp' : 'chevronDown'} />
+          <span>
+            {stripCollapsed ? `Hiện camera (${thumbnails.length})` : 'Thu gọn'}
+          </span>
+        </button>
+      )}
+      <button
+        type="button"
+        className="stage-tool"
+        aria-pressed={expanded}
+        title={expanded ? 'Thu nhỏ (Esc)' : 'Mở rộng toàn màn hình'}
+        onClick={toggleExpanded}
+      >
+        <Icon name={expanded ? 'shrink' : 'expand'} />
+        <span>{expanded ? 'Thu nhỏ' : 'Mở rộng'}</span>
+      </button>
+    </div>
+  )
   return (
     <div
       ref={stage}
@@ -213,15 +278,28 @@ function VideoStage({ view, mode }) {
       aria-label={mode === 'gallery' ? 'Chế độ lưới' : 'Chế độ người nói'}
     >
       {screens.length > 0 && (
-        <div className="screen-stage">
+        <div
+          ref={focusArea}
+          className={`screen-stage ${expanded ? 'is-expanded' : ''}`}
+        >
           {screens.map((track) => tile(track, true))}
+          {stageTools}
         </div>
       )}
       {!screens.length && mode === 'speaker' && featured && (
-        <div className="screen-stage speaker-stage">{tile(featured)}</div>
-      )}
-      {thumbnails.length > 0 && (
         <div
+          ref={focusArea}
+          className={`screen-stage speaker-stage ${
+            expanded ? 'is-expanded' : ''
+          }`}
+        >
+          {tile(featured)}
+          {stageTools}
+        </div>
+      )}
+      {thumbnails.length > 0 && !gridHidden && (
+        <div
+          id="camera-grid"
           className="camera-grid"
           style={
             !focused

@@ -14,6 +14,10 @@ const paths = {
   leave: 'M10 4H3v16h7m4-12 4 4-4 4m-6-4h13',
   link: 'm10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0',
   plus: 'M12 4v16M4 12h16',
+  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  shrink: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+  chevronDown: 'm6 9 6 6 6-6',
+  chevronUp: 'm6 15 6-6 6 6',
 }
 
 export default function Icon({ name, off = false }) {
