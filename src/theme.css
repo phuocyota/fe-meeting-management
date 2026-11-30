@@ -693,6 +693,19 @@ fieldset {
   border-color: var(--line);
   color: var(--ink);
 }
+.account-tier {
+  margin: 0;
+  padding: 7px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-admin th,
+.account-admin td {
+  border-bottom: 1px solid var(--line);
+}
+.home-launcher #schedule-reason {
+  color: var(--muted);
+}
 .input-action button,
 .square-icon {
   background: var(--surface-2);

@@ -801,6 +801,36 @@ button.primary:hover,
   opacity: 0.4;
   cursor: default;
 }
+.home-launcher #schedule-reason {
+  display: block;
+  max-width: 150px;
+  margin-top: 6px;
+  text-align: center;
+}
+.account-admin {
+  display: grid;
+  gap: 16px;
+}
+.account-admin h1 {
+  margin: 0;
+}
+.account-table-scroll {
+  overflow-x: auto;
+}
+.account-admin table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.account-admin th,
+.account-admin td {
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.account-admin select {
+  width: auto;
+  min-width: 110px;
+}
 .home-agenda {
   padding: 0;
   overflow: hidden;

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { request } from '../api/client'
 import { useAuth } from '../auth/context'
+import AccountRoleSelect from '../components/AccountRoleSelect'
 import { Header, Notice } from '../components/Common'
+import { accountCredentials } from '../utils/account'
 
 export default function AccountPage({ create = false }) {
   const { session, updateUser } = useAuth()
@@ -19,6 +21,7 @@ export default function AccountPage({ create = false }) {
     request('/auth/me', { token: session.accessToken, signal: controller.signal })
       .then((value) => {
         if (!controller.signal.aborted) {
+          updateUser(value)
           setUser(value)
           setError('')
         }
@@ -30,18 +33,17 @@ export default function AccountPage({ create = false }) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [create, session.accessToken, retry])
+  }, [create, session.accessToken, retry, updateUser])
 
   async function submit(event) {
     event.preventDefault()
     if (busy) return
     const element = event.currentTarget
     const form = new FormData(element)
-    const body = { name: form.get('name').trim() }
-    if (create) {
-      body.username = form.get('username').trim()
-      body.password = form.get('password')
-    } else if (form.get('password')) {
+    let body = { name: form.get('name').trim() }
+    setError('')
+    setMessage('')
+    if (!create && form.get('password')) {
       body.password = form.get('password')
       body.currentPassword = form.get('currentPassword')
       if (!body.currentPassword) {
@@ -50,9 +52,8 @@ export default function AccountPage({ create = false }) {
       }
     }
     setBusy(true)
-    setError('')
-    setMessage('')
     try {
+      if (create) body = { ...accountCredentials(form), role: form.get('role') }
       const value = await request(create ? '/users' : '/auth/me', {
         token: session.accessToken,
         method: create ? 'POST' : 'PATCH',
@@ -98,9 +99,6 @@ export default function AccountPage({ create = false }) {
                     name="username"
                     autoComplete="username"
                     required
-                    minLength={3}
-                    maxLength={50}
-                    pattern="[a-zA-Z0-9._\-]+"
                   />
                 </label>
               ) : <p>Tên đăng nhập: {user.username}</p>}
@@ -116,10 +114,16 @@ export default function AccountPage({ create = false }) {
                   name="password"
                   type="password"
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={create ? undefined : 8}
                   required={create}
                 />
               </label>
+              {create && (
+                <label>
+                  Hạng tài khoản
+                  <AccountRoleSelect name="role" defaultValue="basic" />
+                </label>
+              )}
               <button className="primary" disabled={busy}>
                 {busy ? 'Đang lưu…' : create ? 'Tạo tài khoản' : 'Lưu thay đổi'}
               </button>

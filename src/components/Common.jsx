@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { accountRoleLabels } from '../utils/account'
 import Icon from './Icon'
 
 export function Notice({ children, kind = 'error' }) {
@@ -191,8 +192,16 @@ export function Header({ dark = false }) {
               </>
             }
           >
+            {accountRoleLabels[session.user.role] && (
+              <p className="account-tier">Hạng tài khoản: {accountRoleLabels[session.user.role]}</p>
+            )}
             <Link to="/account">Tài khoản của tôi</Link>
-            <Link to="/users/new">Tạo tài khoản</Link>
+            {session.user.role === 'admin' && (
+              <>
+                <Link to="/users/new">Tạo tài khoản</Link>
+                <Link to="/admin/users">Quản lý tài khoản</Link>
+              </>
+            )}
             <button onClick={logout}>Đăng xuất</button>
           </PopupMenu>
         )}

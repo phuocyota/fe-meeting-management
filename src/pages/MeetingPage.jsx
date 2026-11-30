@@ -74,6 +74,12 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
   const generationRef = useRef(0)
   const [renewing, setRenewing] = useState(false)
   const [renewalNotice, setRenewalNotice] = useState(false)
+  const warnedAboutExpiry = useRef(false)
+  const takeExpiryWarning = useCallback(() => {
+    if (warnedAboutExpiry.current) return false
+    warnedAboutExpiry.current = true
+    return true
+  }, [])
   const intentional = useRef(false)
   const active = useRef(true)
   const operation = useRef(0)
@@ -292,6 +298,7 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
         <MeetingRoom
           id={id}
           admission={admission}
+          takeExpiryWarning={takeExpiryWarning}
           statusNotice={
             <>
               <Notice kind="warning">

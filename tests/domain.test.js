@@ -34,7 +34,7 @@ test('role boundaries: host is protected, cohost must be demoted before kick/pub
   assert.ok(!participantActions('cohost', 'me', person).includes('host'))
   assert.ok(participantActions('host', 'me', person).includes('kick'))
   const guestActions = participantActions('host', 'me', { ...person, isGuest: true })
-  assert.ok(!guestActions.includes('cohost'))
+  assert.ok(guestActions.includes('cohost'))
   assert.ok(!guestActions.includes('host'))
   assert.ok(guestActions.includes('kick'))
 })

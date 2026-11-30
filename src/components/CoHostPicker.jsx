@@ -1,38 +1,12 @@
-import { useEffect, useState } from 'react'
-import { request } from '../api/client'
+import { useState } from 'react'
 import { useAuth } from '../auth/context'
+import { useUserSearch } from '../hooks/useUserSearch'
 import { Notice } from './Common'
 
 export default function CoHostPicker({ selected, onChange }) {
   const { session } = useAuth()
   const [query, setQuery] = useState('')
-  const [users, setUsers] = useState([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  useEffect(() => {
-    const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      try {
-        setLoading(true)
-        const result = await request(`/users?q=${encodeURIComponent(query.trim())}`, {
-          token: session.accessToken,
-          signal: controller.signal,
-        })
-        if (!controller.signal.aborted) {
-          setUsers(result)
-          setError('')
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) setError(error.message)
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    }, 300)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [query, session.accessToken])
+  const { users, error, loading } = useUserSearch(query, session.accessToken)
 
   function remove(id) {
     onChange(selected.filter((item) => item.id !== id))
@@ -44,6 +18,7 @@ export default function CoHostPicker({ selected, onChange }) {
         Tìm tài khoản
         <input
           value={query}
+          maxLength={100}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Nhập tên hoặc tên đăng nhập"
         />

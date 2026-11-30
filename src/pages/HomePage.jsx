@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import FormDialog from '../components/FormDialog'
 import CoHostPicker from '../components/CoHostPicker'
@@ -9,6 +9,9 @@ import { meetingIdFromInput, roleLabels } from '../utils/meeting'
 
 export default function HomePage({ onCreated }) {
   const { api, session } = useAuth()
+  const location = useLocation()
+  const basic = session.user.role === 'basic'
+  const scheduleReason = basic ? 'Tài khoản thường chỉ tạo được cuộc họp ngay' : 'Sắp có'
   const [coHosts, setCoHosts] = useState([])
   const navigate = useNavigate()
   const [meetings, setMeetings] = useState([])
@@ -84,11 +87,13 @@ export default function HomePage({ onCreated }) {
     <>
       <Header />
       <main className="dashboard">
+        <Notice kind="info">{location.state?.accountMessage}</Notice>
         <div className="home-workspace">
           <div className="home-start">
             <div className="home-greeting">
               <h1>Xin chào, {session?.user?.name}</h1>
               <p>Bắt đầu cuộc họp mới hoặc tham gia bằng link mời.</p>
+              {basic && <p>Cuộc họp của tài khoản thường tối đa 15 phút</p>}
             </div>
             <section className="home-launcher" aria-label="Bắt đầu cuộc họp">
               <button
@@ -109,13 +114,14 @@ export default function HomePage({ onCreated }) {
                 </span>
                 Tham gia
               </button>
-              <span title="Sắp có">
-                <button className="launch-action" disabled>
+              <span title={scheduleReason}>
+                <button className="launch-action" aria-describedby={basic ? 'schedule-reason' : undefined} disabled>
                   <span>
                     <Icon name="calendar" />
                   </span>
                   Lên lịch
                 </button>
+                {basic && <small id="schedule-reason">{scheduleReason}</small>}
               </span>
               <span title="Sắp có">
                 <button className="launch-action" disabled>

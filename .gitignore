@@ -31,3 +31,4 @@ current
 !.env.example
 
 *.md
+!/.ai/features/self-signup-account-tiers/IMPLEMENTATION_REPORT.md

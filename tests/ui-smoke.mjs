@@ -50,6 +50,15 @@ const link = (text) =>
     (node) => node.textContent.trim() === text,
   )
 const body = () => document.body.textContent
+function visit(path) {
+  window.history.pushState(null, '', path)
+  window.dispatchEvent(new window.PopStateEvent('popstate'))
+}
+function submitForm(fields) {
+  const form = document.querySelector('form')
+  for (const [name, value] of Object.entries(fields)) form.elements[name].value = value
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+}
 async function enterPreview() {
   await until(() => button('Vào cuộc họp'), 'video preview before connection')
   assert.ok(
@@ -75,7 +84,10 @@ let shortNextToken = false
 let guestMode = false
 let guestLocked = false
 let guestExpired = false
-let profile = { id: 'self', name: 'Nguyễn Minh Anh', username: 'tester' }
+let profile = { id: 'self', name: 'Nguyễn Minh Anh', username: 'tester', role: 'admin' }
+let signupProfile = { id: 'new-self', name: 'Lan Nguyễn', username: 'lan.nguyen', role: 'basic' }
+let signupConflict = true
+let cohost = { id: 'cohost', name: 'Đồng chủ trì An', username: 'an', role: 'basic' }
 let connectedRoom
 const { Room, RoomEvent, ConnectionState } = await import('livekit-client')
 const originalOn = Room.prototype.on
@@ -138,6 +150,7 @@ const meeting = {
   status: 'active',
   hostId: 'self',
   createdAt: new Date().toISOString(),
+  expiresAt: null,
   settings: {
     locked: false,
     waitingRoom: true,
@@ -158,8 +171,23 @@ globalThis.fetch = async (url, options = {}) => {
     return Response.json({
       accessToken: 'test-only',
       expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      user: { id: 'self', name: 'Nguyễn Minh Anh', username: 'tester' },
+      user: profile,
     })
+  }
+  if (url === '/meeting-api/auth/register') {
+    assert.equal(options.method, 'POST')
+    assert.equal(options.headers.Authorization, undefined)
+    assert.deepEqual(JSON.parse(options.body), {
+      name: 'Lan Nguyễn',
+      username: 'lan.nguyen',
+      password: 'new-password',
+    })
+    if (signupConflict) return Response.json({ message: 'Xung đột' }, { status: 409 })
+    return Response.json({
+      accessToken: 'signup-only',
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      user: signupProfile,
+    }, { status: 201 })
   }
   if (url.endsWith('/guest')) {
     assert.equal(options.headers.Authorization, undefined)
@@ -176,6 +204,10 @@ globalThis.fetch = async (url, options = {}) => {
             expiresAt: new Date(Date.now() + 3600000).toISOString(),
           },
     })
+  }
+  if (options.headers.Authorization === 'Bearer signup-only') {
+    if (url === '/meeting-api/auth/me') return Response.json(signupProfile)
+    if (url === '/meeting-api/meetings') return Response.json([])
   }
   assert.equal(
     options.headers.Authorization,
@@ -202,11 +234,13 @@ globalThis.fetch = async (url, options = {}) => {
       name: 'Tài khoản mới',
       username: 'new.user',
       password: 'new-password',
+      role: 'pro',
     })
     return Response.json({
       id: 'new-user',
       name: 'Tài khoản mới',
       username: 'new.user',
+      role: 'pro',
     })
   }
   if (url === '/meeting-api/meetings' && options.method === 'POST') {
@@ -225,10 +259,23 @@ globalThis.fetch = async (url, options = {}) => {
       role: meeting.myRole,
     })
   }
-  if (url.startsWith('/meeting-api/users?q='))
-    return Response.json([
-      { id: 'cohost', name: 'Đồng chủ trì An', username: 'an' },
-    ])
+  if (url.startsWith('/meeting-api/users?q=')) {
+    const query = new URL(url, 'http://localhost').searchParams.get('q').toLowerCase()
+    return Response.json([cohost, profile].filter((user) =>
+      [user.name, user.username].some((value) => value.toLowerCase().includes(query)),
+    ))
+  }
+  if (url === '/meeting-api/users/cohost/role') {
+    assert.equal(options.method, 'PATCH')
+    assert.deepEqual(JSON.parse(options.body), { role: 'pro' })
+    cohost = { ...cohost, role: 'pro' }
+    return Response.json(cohost)
+  }
+  if (url === '/meeting-api/users/self/role') {
+    assert.equal(options.method, 'PATCH')
+    assert.deepEqual(JSON.parse(options.body), { role: 'basic' })
+    return Response.json({ message: 'Conflict' }, { status: 409 })
+  }
   if (url.endsWith('/join')) {
     const result = Response.json(
       joinStatusCode === 200
@@ -320,6 +367,68 @@ try {
   )
   await until(() => body().includes('Đăng nhập'), 'login')
   link('Đăng nhập').click()
+  await until(() => link('Tạo tài khoản'), 'signup link from login')
+  link('Tạo tài khoản').click()
+  await until(() => document.querySelector('[name=confirmPassword]'), 'signup form')
+  link('Đăng nhập').click()
+  await until(() => window.location.pathname === '/login', 'back to login')
+  assert.equal(window.history.state.usr.from, '/meeting/test-room')
+  visit('/register')
+  await until(() => document.querySelector('[name=confirmPassword]'), 'direct signup')
+  const registration = {
+    name: ' Lan Nguyễn ',
+    username: ' LAN.NGUYEN ',
+    password: 'new-password',
+    confirmPassword: 'new-password',
+  }
+  for (const [fields, error] of [
+    [{ username: 'ab!' }, 'chỉ gồm chữ a-z'],
+    [{ password: '1234567' }, 'từ 8 đến 200 ký tự'],
+    [{ confirmPassword: 'different' }, 'Hai mật khẩu không khớp'],
+  ]) {
+    submitForm({ ...registration, ...fields })
+    await until(() => body().includes(error), 'signup validation')
+  }
+  assert.ok(!calls.some((call) => call.url.endsWith('/auth/register')))
+  submitForm(registration)
+  await until(() => body().includes('Tên đăng nhập đã tồn tại'), 'register 409')
+  assert.equal(localStorage.getItem('enterprise-meeting.session.v2'), null)
+  signupConflict = false
+  submitForm(registration)
+  await until(() => button('Cuộc họp mới'), 'self registration signs in on home')
+  assert.equal(window.location.pathname, '/')
+  assert.deepEqual(
+    JSON.parse(localStorage.getItem('enterprise-meeting.session.v2')).user,
+    signupProfile,
+  )
+  assert.ok(body().includes('Cuộc họp của tài khoản thường tối đa 15 phút'))
+  assert.equal(button('Lên lịch').disabled, true)
+  assert.equal(
+    document.getElementById(button('Lên lịch').getAttribute('aria-describedby')).textContent,
+    'Tài khoản thường chỉ tạo được cuộc họp ngay',
+  )
+  const userSearchCount = calls.filter((call) => call.url.includes('/users')).length
+  for (const [role, label] of [['basic', 'Thường'], ['pro', 'Pro']]) {
+    if (role === 'pro') {
+      signupProfile = { ...signupProfile, role }
+      window.dispatchEvent(new window.Event('focus'))
+    }
+    await until(() => body().includes(`Hạng tài khoản: ${label}`), `${role} menu`)
+    assert.equal(link('Tạo tài khoản'), undefined)
+    assert.equal(link('Quản lý tài khoản'), undefined)
+    for (const path of ['/users/new', '/admin/users']) {
+      visit(path)
+      await until(() => window.location.pathname === '/', `${role} blocked from ${path}`)
+    }
+  }
+  assert.ok(!body().includes('Cuộc họp của tài khoản thường tối đa 15 phút'))
+  assert.equal(calls.filter((call) => call.url.includes('/users')).length, userSearchCount)
+  document.querySelector('.account-menu summary').click()
+  button('Đăng xuất').click()
+  await until(() => window.location.pathname === '/login', 'registered account logout')
+  visit('/meeting/test-room')
+  await until(() => link('Đăng nhập'), 'meeting access after logout')
+  link('Đăng nhập').click()
   await until(() => document.querySelector('[name=username]'), 'username form')
   document.querySelector('[name=username]').value = 'tester'
   document.querySelector('[name=password]').value = 'test-password'
@@ -408,6 +517,7 @@ try {
     null,
     'renewal does not bypass preview',
   )
+  meeting.expiresAt = new Date(Date.now() + 121500).toISOString()
   await enterPreview()
   await until(
     () =>
@@ -416,6 +526,14 @@ try {
       !button('Bật tiếng').disabled,
     'connected admin room',
   )
+  const clock = () => document.querySelector('[aria-label="Thời gian còn lại của cuộc họp"]')
+  const expiryWarning = 'Cuộc họp sẽ kết thúc trong tối đa 2 phút.'
+  await until(() => /^Còn 02:0[12]$/.test(clock()?.textContent), 'countdown uses meeting expiresAt')
+  assert.ok(!body().includes(expiryWarning), 'warning does not appear above two minutes')
+  await until(() => body().includes(expiryWarning), 'two-minute warning')
+  assert.match(clock().textContent, /^Còn (02:00|01:59)$/)
+  document.querySelector('.room-notices [aria-label="Đóng thông báo"]').click()
+  await until(() => !body().includes(expiryWarning), 'expiry warning can be dismissed')
   assert.ok(
     body().includes('Khách Bình'),
     'waiting room is visible above the member list',
@@ -571,7 +689,7 @@ try {
   assert.ok(
     entries[1].querySelector('.role-badge').textContent.includes('Khách'),
   )
-  assert.ok(!entries[1].textContent.includes('Cấp đồng chủ trì'))
+  assert.ok(entries[1].textContent.includes('Cấp đồng chủ trì'))
   assert.ok(!entries[1].textContent.includes('Chuyển chủ trì'))
   assert.ok(body().includes('Nguyễn Minh Anh'))
   assert.ok(
@@ -735,6 +853,8 @@ try {
       body().includes('Kết nối đã được làm mới.'),
     'token renewed and connected with new room',
   )
+  assert.match(clock().textContent, /^Còn \d{2}:\d{2}$/)
+  assert.ok(!body().includes(expiryWarning), 'token renewal does not repeat the warning')
   assert.ok(
     calls.filter((c) => c.url.endsWith('/join')).length > joinsBeforeRenewal,
   )
@@ -755,12 +875,17 @@ try {
     () => button('Bật video') && !button('Bật video').disabled,
     'reconnect',
   )
+  meeting.expiresAt = new Date(Date.now() + 200).toISOString()
+  connectedRoom.emit(RoomEvent.ParticipantAttributesChanged, {}, connectedRoom.localParticipant)
+  await until(() => clock()?.textContent === 'Còn 00:00', 'countdown reaches zero')
+  assert.ok(!body().includes('Cuộc họp đã kết thúc'), 'client waits for room deletion')
   meeting.status = 'ended'
   connectedRoom.emit(RoomEvent.Disconnected, 5)
   await until(
     () => body().includes('Cuộc họp đã kết thúc'),
     'room deletion confirms ended',
   )
+  meeting.expiresAt = null
   listStatus = 401
   link('Về trang chủ').click()
   await until(
@@ -778,11 +903,36 @@ try {
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await until(() => button('Cuộc họp mới'), 'login after expiry')
   document.querySelector('.account-menu summary').click()
+  assert.ok(body().includes('Hạng tài khoản: Quản trị'))
+  link('Quản lý tài khoản').click()
+  const roleSelect = (username) => document.querySelector(`[aria-label="Hạng của ${username}"]`)
+  await until(() => roleSelect('an'), 'admin account table')
+  const searchUsers = document.querySelector('input[type=search]')
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(searchUsers, 'An')
+  searchUsers.dispatchEvent(new Event('input', { bubbles: true }))
+  await until(
+    () => calls.some((call) => call.url === '/meeting-api/users?q=An') && roleSelect('an'),
+    'admin search',
+  )
+  roleSelect('an').value = 'pro'
+  roleSelect('an').dispatchEvent(new Event('change', { bubbles: true }))
+  await until(() => body().includes('Đã đổi hạng của Đồng chủ trì An thành Pro.'), 'change role success')
+  await until(() => roleSelect('an')?.value === 'pro', 'updated role in table')
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(searchUsers, 'tester')
+  searchUsers.dispatchEvent(new Event('input', { bubbles: true }))
+  await until(() => roleSelect('tester') && !roleSelect('an'), 'find last administrator')
+  roleSelect('tester').value = 'basic'
+  roleSelect('tester').dispatchEvent(new Event('change', { bubbles: true }))
+  await until(() => body().includes('Phải còn ít nhất một quản trị viên'), 'last admin 409')
+  assert.equal(roleSelect('tester').value, 'admin')
+  document.querySelector('.account-menu summary').click()
   link('Tạo tài khoản').click()
   await until(() => document.querySelector('[name=name]'), 'new account form')
   document.querySelector('[name=name]').value = 'Tài khoản mới'
   document.querySelector('[name=username]').value = 'new.user'
   document.querySelector('[name=password]').value = 'new-password'
+  assert.equal(document.querySelector('[name=role]').value, 'basic')
+  document.querySelector('[name=role]').value = 'pro'
   document
     .querySelector('form')
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -817,13 +967,14 @@ try {
     'GET users search results',
   )
   const search = document.querySelector('fieldset input:not([type=checkbox])')
+  const priorAnSearches = calls.filter((call) => call.url === '/meeting-api/users?q=An').length
   Object.getOwnPropertyDescriptor(
     window.HTMLInputElement.prototype,
     'value',
   ).set.call(search, 'An')
   search.dispatchEvent(new Event('input', { bubbles: true }))
   await until(
-    () => calls.some((call) => call.url === '/meeting-api/users?q=An'),
+    () => calls.filter((call) => call.url === '/meeting-api/users?q=An').length > priorAnSearches && search.closest('fieldset').querySelector('input[type=checkbox]'),
     'search query',
   )
   document.querySelector('fieldset input[type=checkbox]').click()
@@ -853,6 +1004,7 @@ try {
     () => button('Bật tiếng') && !button('Bật tiếng').disabled,
     'created room connected',
   )
+  assert.match(document.querySelector('[aria-label="Thời lượng cuộc họp"]').textContent, /^\d{2}:\d{2}:\d{2}$/)
   const endMenu = document.querySelector('.leave-options')
   const endToggle = endMenu.querySelector('summary')
   endToggle.dispatchEvent(new window.Event('pointerdown', { bubbles: true }))
@@ -1057,7 +1209,7 @@ try {
     'guest:test-room',
     JSON.stringify({ id: 'guest-self', accessToken: 'guest-token' }),
   )
-  for (const path of ['/', '/account', '/users/new']) {
+  for (const path of ['/', '/account', '/users/new', '/admin/users']) {
     window.history.pushState(null, '', path)
     window.dispatchEvent(new window.PopStateEvent('popstate'))
     await until(
@@ -1278,6 +1430,9 @@ try {
   await until(
     () => stoppedTracks > beforeCameraStop,
     'pending camera stops when permission resolves',
+  )
+  console.log(
+    'PASS self-signup validation/409/session, tier menu and guards, account search/role/last-admin 409, 15-minute limit and countdown/one-time warning.',
   )
   console.log(
     'PASS React DOM: username login/return link; account create/update/current password; user search/cohost selection/create admission; guest name/locked/poll/admit/session resume/per-meeting tokens/401/route isolation; API names and guest badges in tiles/people/lobby; admin guest boundaries; gallery/speaker/highlight; panels/chat unread/lobby and permission toasts; settings/realtime/media permissions/hand; leave menu outside click/Escape/cancel/confirmed DELETE; leave/kick/token renewal including preview/ended/account 401; preview device selection, permission grants, denied capture, choices and track cleanup including late resolution; Enter chat submission.',

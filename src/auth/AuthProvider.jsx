@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AuthContext } from './context'
 import { request } from '../api/client'
@@ -18,9 +18,14 @@ export default function AuthProvider({ children }) {
   const navigate = useNavigate()
   const [session, setSession] = useState(readSession)
   const [expired, setExpired] = useState(false)
+  const [verifiedToken, setVerifiedToken] = useState(null)
+  const profileRequest = useRef(null)
+  const token = session?.accessToken
   const logout = useCallback(() => {
+    profileRequest.current?.abort()
     localStorage.removeItem(STORAGE_KEY)
     setSession(null)
+    setVerifiedToken(null)
   }, [])
   useEffect(() => {
     const onExpired = (event) => {
@@ -41,30 +46,60 @@ export default function AuthProvider({ children }) {
     }
   }, [logout, navigate, session?.accessToken])
   const updateUser = useCallback((user) => {
+    profileRequest.current?.abort()
+    setVerifiedToken(token)
     setSession((previous) => {
-      if (!previous) return previous
+      if (!previous || previous.accessToken !== token) return previous
       const next = { ...previous, user }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
       return next
     })
-  }, [])
-  const login = useCallback(async ({ username, password }) => {
-    const data = await request('/auth/login', {
-      method: 'POST', body: { username, password },
-    })
+  }, [token])
+  useEffect(() => {
+    if (!token) return
+    async function refreshUser() {
+      profileRequest.current?.abort()
+      const controller = new AbortController()
+      profileRequest.current = controller
+      try {
+        const user = await request('/auth/me', { token, signal: controller.signal })
+        if (!controller.signal.aborted) updateUser(user)
+      } catch {
+        if (!controller.signal.aborted) setVerifiedToken(token)
+      }
+    }
+    if (token !== verifiedToken) refreshUser()
+    window.addEventListener('focus', refreshUser)
+    return () => {
+      profileRequest.current?.abort()
+      window.removeEventListener('focus', refreshUser)
+    }
+  }, [token, updateUser, verifiedToken])
+  const saveSession = useCallback((data) => {
     if (!data?.accessToken || !data?.user?.id || !data?.expiresAt)
-      throw new Error('Phản hồi đăng nhập không có thông tin phiên hợp lệ.')
+      throw new Error('Máy chủ không trả về thông tin phiên hợp lệ.')
     const next = { accessToken: data.accessToken, expiresAt: data.expiresAt, user: data.user }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     setSession(next)
+    setVerifiedToken(data.accessToken)
     setExpired(false)
   }, [])
+  const login = useCallback(async ({ username, password }) => {
+    saveSession(await request('/auth/login', {
+      method: 'POST', body: { username, password },
+    }))
+  }, [saveSession])
+  const register = useCallback(async ({ name, username, password }) => {
+    saveSession(await request('/auth/register', {
+      method: 'POST', body: { name, username, password },
+    }))
+  }, [saveSession])
   const api = useMemo(
     () => meetingApi(session?.accessToken),
     [session?.accessToken],
   )
   return (
-    <AuthContext.Provider value={{ session, login, logout, api, expired, updateUser, identityId: session?.user.id }}>
+    <AuthContext.Provider value={{ session, login, register, logout, api, expired, updateUser, checkingAccountRole: Boolean(token && token !== verifiedToken), identityId: session?.user.id }}>
       {children}
     </AuthContext.Provider>
   )

@@ -23,26 +23,33 @@ import Icon from './Icon'
 import DevicePicker from './DevicePicker'
 import ParticipantMedia from './ParticipantMedia'
 
-function MeetingDuration({ startedAt }) {
+function MeetingClock({ startedAt, expiresAt, onExpiryWarning }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
+  const expiry = Date.parse(expiresAt)
+  const limited = Number.isFinite(expiry)
   const started = Date.parse(startedAt)
-  const seconds = Number.isFinite(started)
-    ? Math.max(0, Math.floor((now - started) / 1000))
-    : 0
-  const duration = [
-    Math.floor(seconds / 3600),
-    Math.floor(seconds / 60) % 60,
-    seconds % 60,
-  ]
+  const seconds = limited
+    ? Math.max(0, Math.ceil((expiry - now) / 1000))
+    : Number.isFinite(started)
+      ? Math.max(0, Math.floor((now - started) / 1000))
+      : 0
+  const warn = limited && seconds > 0 && seconds <= 120
+  useEffect(() => {
+    if (warn) onExpiryWarning()
+  }, [warn, onExpiryWarning])
+  const parts = limited
+    ? [Math.floor(seconds / 60), seconds % 60]
+    : [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  const duration = parts
     .map((part) => String(part).padStart(2, '0'))
     .join(':')
   return (
-    <time aria-label="Thời lượng cuộc họp" dateTime={`PT${seconds}S`}>
-      {duration}
+    <time aria-label={limited ? 'Thời gian còn lại của cuộc họp' : 'Thời lượng cuộc họp'} dateTime={`PT${seconds}S`}>
+      {limited ? `Còn ${duration}` : duration}
     </time>
   )
 }
@@ -458,6 +465,7 @@ function ParticipantsPanel({ view, id }) {
 export default function MeetingRoom({
   id,
   admission,
+  takeExpiryWarning,
   onLeave,
   onEnded,
   statusNotice,
@@ -476,6 +484,9 @@ export default function MeetingRoom({
     (message, kind = 'info') => setNotice({ message, kind }),
     [],
   )
+  const warnAboutExpiry = useCallback(() => {
+    if (takeExpiryWarning()) report('Cuộc họp sẽ kết thúc trong tối đa 2 phút.')
+  }, [report, takeExpiryWarning])
   useEffect(() => {
     if (notice?.kind !== 'info') return
     const timer = setTimeout(() => setNotice(null), 6000)
@@ -486,7 +497,10 @@ export default function MeetingRoom({
     admission,
     report,
   )
-  const [panel, setPanel] = useState('people')
+  // Điện thoại: bảng bên phủ toàn màn hình nên không mở sẵn bảng Người tham gia (bấm nút để mở).
+  const [panel, setPanel] = useState(() =>
+    window.matchMedia?.('(max-width: 640px)').matches ? null : 'people',
+  )
   const [mode, setMode] = useState('gallery')
   const [stripCollapsed, setStripCollapsed] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -662,7 +676,11 @@ export default function MeetingRoom({
               Lưới
             </button>
           </PopupMenu>
-          <MeetingDuration startedAt={view.meeting.createdAt} />
+          <MeetingClock
+            startedAt={view.meeting.createdAt}
+            expiresAt={view.meeting.expiresAt}
+            onExpiryWarning={warnAboutExpiry}
+          />
         </div>
       </header>
       <div className="room-notices">

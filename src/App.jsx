@@ -13,6 +13,7 @@ import AuthProvider from './auth/AuthProvider'
 import { useAuth } from './auth/context'
 import MeetingAccess from './components/MeetingAccess'
 import AccountPage from './pages/AccountPage'
+import AdminUsersPage from './pages/AdminUsersPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import './App.css'
@@ -28,6 +29,12 @@ function ProtectedRoute() {
   ) : (
     <Navigate to="/login" state={{ from: location.pathname }} replace />
   )
+}
+function AdminRoute() {
+  const { session, checkingAccountRole } = useAuth()
+  if (checkingAccountRole)
+    return <main className="route-loading" role="status">Đang tải tài khoản…</main>
+  return session.user.role === 'admin' ? <Outlet /> : <Navigate to="/" replace />
 }
 function MeetingRoute({ admission, onAdmissionUsed }) {
   const { id } = useParams()
@@ -53,7 +60,8 @@ function AppRoutes() {
       }
     >
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage key="login" />} />
+        <Route path="/register" element={<LoginPage key="register" create />} />
         <Route
           path="/meeting/:id"
           element={
@@ -66,10 +74,10 @@ function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<HomePage onCreated={setAdmission} />} />
           <Route path="/account" element={<AccountPage />} />
-          <Route
-            path="/users/new"
-            element={<AccountPage key="create" create />}
-          />
+          <Route element={<AdminRoute />}>
+            <Route path="/users/new" element={<AccountPage key="create" create />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+          </Route>
           <Route
             path="*"
             element={

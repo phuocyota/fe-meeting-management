@@ -1,5 +1,15 @@
 # Session Summary
 
+## 2026-11-30: điện thoại không mở sẵn bảng Người tham gia (Claude)
+- `MeetingRoom.jsx`: màn hình ≤ 640px vào phòng với bảng bên đóng (trước đây mở sẵn 'people' và che video). Desktop giữ nguyên. lint/build/test 6/6/test:ui pass. Chưa deploy.
+
+## 2026-11-30 — self-signup-account-tiers
+
+- Hoàn thành TASKS 9–14 theo FE handoff ở `../meeting-workspace/.ai/features/self-signup-account-tiers/`. Tự đăng ký và đăng nhập dùng chung session có hạng tài khoản. Menu và route quản trị chỉ mở cho admin. Admin có thể tìm, tạo và đổi hạng tài khoản. UI hiển thị lỗi 409 khi trùng tên đăng nhập hoặc hạ hạng admin cuối.
+- Trang chủ báo giới hạn 15 phút và lý do khóa Lên lịch cho hạng Thường. Phòng có hạn đếm ngược từ `meeting.expiresAt` và cảnh báo một lần khi còn 2 phút. Luồng `ROOM_DELETED` hiện có xử lý màn kết thúc.
+- `npm run lint`, `npm run build`, `npm test` (6/6), `npm run test:ui` đều PASS, exit 0. Hai assertion cũ về quyền đồng chủ trì của khách đã được cập nhật theo API contract hiện hành.
+- Báo cáo chi tiết tại `.ai/features/self-signup-account-tiers/IMPLEMENTATION_REPORT.md`. UI smoke dùng API và LiveKit mô phỏng. Chưa kiểm chứng với BE, LiveKit hoặc thiết bị thật. Không commit hoặc deploy.
+
 ## Hiện tại — 2026-11-26: lớp hoàn thiện thị giác (Claude)
 
 - Thêm `src/theme.css` (nạp sau `meeting-ui.css` trong `App.jsx`): token màu, bóng, bo góc; nút/ô nhập có focus ring xanh.
