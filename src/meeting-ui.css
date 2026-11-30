@@ -1404,72 +1404,16 @@ button.primary:hover,
     height: auto;
   }
 }
-/* Nút thu gọn hàng camera / mở rộng vùng trình chiếu */
-.has-screen .screen-stage {
-  position: relative;
+/* Chế độ mở rộng: chỉ giữ vùng trình chiếu và thanh điều khiển */
+.meeting-shell.is-expanded .meeting-header,
+.meeting-shell.is-expanded .side-panel,
+.meeting-shell.is-expanded .panel-close {
+  display: none;
 }
-.stage-tools {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 5;
-  display: flex;
-  gap: 6px;
-  opacity: 0.85;
-  transition: opacity 0.15s;
-}
-.screen-stage:hover .stage-tools,
-.stage-tools:focus-within {
-  opacity: 1;
-}
-.stage-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 12px;
-  cursor: pointer;
-}
-.stage-tool:hover {
-  background: rgba(0, 0, 0, 0.85);
-}
-.stage-tool:focus-visible {
-  outline: 2px solid #37ef65;
-  outline-offset: 2px;
-}
-.stage-tool svg {
-  width: 18px;
-  height: 18px;
-}
-.screen-stage.is-expanded {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  background: #000;
-  padding: 0;
-  max-height: none;
-}
-.screen-stage:fullscreen {
-  background: #000;
+.meeting-shell.is-expanded .video-stage {
   padding: 0;
 }
-.screen-stage.is-expanded > .video-tile,
-.screen-stage:fullscreen > .video-tile {
-  height: 100%;
-  width: 100%;
+.meeting-shell.is-expanded .screen-stage > .video-tile {
   border: 0;
   border-radius: 0;
-}
-@media (max-width: 640px) {
-  .stage-tool > span {
-    display: none;
-  }
-  .stage-tool {
-    padding: 6px;
-  }
 }

@@ -100,41 +100,9 @@ function MediaControl({ source, allowed, label, report, enabled }) {
   )
 }
 
-function VideoStage({ view, mode }) {
+function VideoStage({ view, mode, gridHidden }) {
   const stage = useRef(null)
-  const focusArea = useRef(null)
   const [size, setSize] = useState(null)
-  const [stripCollapsed, setStripCollapsed] = useState(false)
-  const [expanded, setExpanded] = useState(false)
-  useEffect(() => {
-    function sync() {
-      if (!document.fullscreenElement) setExpanded(false)
-    }
-    document.addEventListener('fullscreenchange', sync)
-    return () => document.removeEventListener('fullscreenchange', sync)
-  }, [])
-  useEffect(() => {
-    if (!expanded || document.fullscreenElement) return
-    // Pseudo-fullscreen fallback (iOS Safari…): Esc thoát chế độ mở rộng.
-    function onKey(event) {
-      if (event.key === 'Escape') setExpanded(false)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [expanded])
-  async function toggleExpanded() {
-    if (expanded) {
-      if (document.fullscreenElement)
-        await document.exitFullscreen().catch(() => {})
-      setExpanded(false)
-      return
-    }
-    setExpanded(true)
-    const target = focusArea.current
-    if (target?.requestFullscreen) {
-      await target.requestFullscreen().catch(() => {})
-    }
-  }
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect))
@@ -163,9 +131,6 @@ function VideoStage({ view, mode }) {
       (track) => track.participant.identity === speakers[0]?.identity,
     ) || cameras[0]
   const focused = screens.length > 0 || mode === 'speaker'
-  // Thoát mở rộng khi không còn ai trình chiếu / rời chế độ người nói
-  // (phần tử fullscreen bị gỡ nên trình duyệt tự thoát fullscreen thật).
-  if (!focused && expanded) setExpanded(false)
   const hands = [...view.participants]
     .filter((person) => person.handRaisedAt)
     .sort((a, b) => Date.parse(a.handRaisedAt) - Date.parse(b.handRaisedAt))
@@ -241,36 +206,6 @@ function VideoStage({ view, mode }) {
       }
     }
   }
-  const gridHidden = focused && (stripCollapsed || expanded)
-  const stageTools = (
-    <div className="stage-tools">
-      {thumbnails.length > 0 && !expanded && (
-        <button
-          type="button"
-          className="stage-tool"
-          aria-expanded={!stripCollapsed}
-          aria-controls="camera-grid"
-          title={stripCollapsed ? 'Hiện hàng camera' : 'Thu gọn hàng camera'}
-          onClick={() => setStripCollapsed(!stripCollapsed)}
-        >
-          <Icon name={stripCollapsed ? 'chevronUp' : 'chevronDown'} />
-          <span>
-            {stripCollapsed ? `Hiện camera (${thumbnails.length})` : 'Thu gọn'}
-          </span>
-        </button>
-      )}
-      <button
-        type="button"
-        className="stage-tool"
-        aria-pressed={expanded}
-        title={expanded ? 'Thu nhỏ (Esc)' : 'Mở rộng toàn màn hình'}
-        onClick={toggleExpanded}
-      >
-        <Icon name={expanded ? 'shrink' : 'expand'} />
-        <span>{expanded ? 'Thu nhỏ' : 'Mở rộng'}</span>
-      </button>
-    </div>
-  )
   return (
     <div
       ref={stage}
@@ -278,26 +213,14 @@ function VideoStage({ view, mode }) {
       aria-label={mode === 'gallery' ? 'Chế độ lưới' : 'Chế độ người nói'}
     >
       {screens.length > 0 && (
-        <div
-          ref={focusArea}
-          className={`screen-stage ${expanded ? 'is-expanded' : ''}`}
-        >
+        <div className="screen-stage">
           {screens.map((track) => tile(track, true))}
-          {stageTools}
         </div>
       )}
       {!screens.length && mode === 'speaker' && featured && (
-        <div
-          ref={focusArea}
-          className={`screen-stage speaker-stage ${
-            expanded ? 'is-expanded' : ''
-          }`}
-        >
-          {tile(featured)}
-          {stageTools}
-        </div>
+        <div className="screen-stage speaker-stage">{tile(featured)}</div>
       )}
-      {thumbnails.length > 0 && !gridHidden && (
+      {thumbnails.length > 0 && !(focused && gridHidden) && (
         <div
           id="camera-grid"
           className="camera-grid"
@@ -565,6 +488,45 @@ export default function MeetingRoom({
   )
   const [panel, setPanel] = useState('people')
   const [mode, setMode] = useState('gallery')
+  const [stripCollapsed, setStripCollapsed] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const liveParticipants = useParticipants()
+  const sharing = useTracks([Track.Source.ScreenShare], {
+    onlySubscribed: false,
+  }).some((track) => track.publication && !track.publication.isMuted)
+  const focused = sharing || mode === 'speaker'
+  // Số ô trong hàng camera (chế độ người nói không chia sẻ: trừ người nổi bật).
+  const stripCount = sharing
+    ? liveParticipants.length
+    : Math.max(0, liveParticipants.length - 1)
+  // Thoát mở rộng khi không còn ai trình chiếu / rời chế độ người nói.
+  if (!focused && expanded) setExpanded(false)
+  useEffect(() => {
+    function sync() {
+      if (!document.fullscreenElement) setExpanded(false)
+    }
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  useEffect(() => {
+    if (expanded) return
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }, [expanded])
+  useEffect(() => {
+    if (!expanded) return
+    // Trình duyệt không hỗ trợ fullscreen (iOS Safari…): Esc để thu nhỏ.
+    function onKey(event) {
+      if (event.key === 'Escape' && !document.fullscreenElement)
+        setExpanded(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [expanded])
+  function toggleExpanded() {
+    if (expanded) return setExpanded(false)
+    setExpanded(true)
+    document.documentElement.requestFullscreen?.().catch(() => {})
+  }
   const [unread, setUnread] = useState(false)
   const [handBusy, setHandBusy] = useState(false)
   const admin = isAdmin(role)
@@ -654,7 +616,7 @@ export default function MeetingRoom({
     ? 'Bạn đã bị khóa quyền phát'
     : 'Chủ trì đã tắt tính năng này'
   return (
-    <div className="meeting-shell">
+    <div className={`meeting-shell ${expanded ? 'is-expanded' : ''}`}>
       <RoomAudioRenderer />
       <header className="meeting-header">
         <div className="meeting-identity">
@@ -740,7 +702,11 @@ export default function MeetingRoom({
         <StartAudio label="Bấm để nghe âm thanh cuộc họp" />
       </div>
       <div className="room-content">
-        <VideoStage view={view} mode={mode} />
+        <VideoStage
+          view={view}
+          mode={mode}
+          gridHidden={stripCollapsed || expanded}
+        />
         {panel && panel !== 'end' && (
           <button
             className="panel-close"
@@ -891,6 +857,38 @@ export default function MeetingRoom({
                 />
               </button>
             </span>
+            {focused && stripCount > 0 && !expanded && (
+              <button
+                className="toolbar-button"
+                aria-expanded={!stripCollapsed}
+                aria-controls="camera-grid"
+                title={
+                  stripCollapsed ? 'Hiện hàng camera' : 'Thu gọn hàng camera'
+                }
+                onClick={() => setStripCollapsed(!stripCollapsed)}
+              >
+                <Icon name={stripCollapsed ? 'chevronUp' : 'chevronDown'} />
+                <ToolbarLabel
+                  label={
+                    stripCollapsed
+                      ? `Hiện camera (${stripCount})`
+                      : 'Thu gọn camera'
+                  }
+                  compact={stripCollapsed ? 'Hiện cam' : 'Thu gọn'}
+                />
+              </button>
+            )}
+            {focused && (
+              <button
+                className="toolbar-button"
+                aria-pressed={expanded}
+                title={expanded ? 'Thu nhỏ (Esc)' : 'Mở rộng vùng trình chiếu'}
+                onClick={toggleExpanded}
+              >
+                <Icon name={expanded ? 'shrink' : 'expand'} />
+                <ToolbarLabel label={expanded ? 'Thu nhỏ' : 'Mở rộng'} />
+              </button>
+            )}
             <MoreControls>
               <span title={!screenAllowed ? reason : 'Chia sẻ màn hình'}>
                 <MediaControl
