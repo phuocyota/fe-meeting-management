@@ -16,6 +16,8 @@ import { ConnectionState, Track } from 'livekit-client'
 import { useAuth } from '../auth/context'
 import { useDisplayName } from '../hooks/useDisplayName'
 import { useRoomState } from '../hooks/useRoomState'
+import { useRecording } from '../hooks/useRecording'
+import { RecordingButton, RecordingIndicator } from './RecordingControls'
 import { isAdmin, roleLabels } from '../utils/meeting'
 import { Avatar, CopyInvite, Notice, PopupMenu, ThemeToggle } from './Common'
 import AdminPanel from './AdminPanel'
@@ -497,6 +499,7 @@ export default function MeetingRoom({
     admission,
     report,
   )
+  const recording = useRecording(id, report)
   // Điện thoại: bảng bên phủ toàn màn hình nên không mở sẵn bảng Người tham gia (bấm nút để mở).
   const [panel, setPanel] = useState(() =>
     window.matchMedia?.('(max-width: 640px)').matches ? null : 'people',
@@ -650,6 +653,10 @@ export default function MeetingRoom({
             Ichi <b>Meeting</b>
           </span>
           <h1>{view.meeting.title}</h1>
+          <RecordingIndicator
+            recording={recording.recording}
+            schedule={recording.schedule}
+          />
         </div>
         <div className="button-row">
           <ThemeToggle />
@@ -907,6 +914,13 @@ export default function MeetingRoom({
                 <ToolbarLabel label={expanded ? 'Thu nhỏ' : 'Mở rộng'} />
               </button>
             )}
+            <RecordingButton
+              canManage={recording.enabled && recording.canManage}
+              recording={recording.recording}
+              busy={recording.busy}
+              onStart={recording.start}
+              onStop={recording.stop}
+            />
             <MoreControls>
               <span title={!screenAllowed ? reason : 'Chia sẻ màn hình'}>
                 <MediaControl

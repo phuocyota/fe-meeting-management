@@ -5,13 +5,20 @@ import FormDialog from '../components/FormDialog'
 import CoHostPicker from '../components/CoHostPicker'
 import Icon from '../components/Icon'
 import { CopyInvite, Header, Notice } from '../components/Common'
-import { meetingIdFromInput, roleLabels } from '../utils/meeting'
+import { formatSchedule, meetingIdFromInput, roleLabels } from '../utils/meeting'
+import {
+  defaultScheduleStart,
+  parseScheduleInput,
+  toLocalInputValue,
+} from '../utils/recording'
 
 export default function HomePage({ onCreated }) {
   const { api, session } = useAuth()
   const location = useLocation()
   const basic = session.user.role === 'basic'
-  const scheduleReason = basic ? 'Tài khoản thường chỉ tạo được cuộc họp ngay' : 'Sắp có'
+  const scheduleReason = 'Tài khoản thường chỉ tạo được cuộc họp ngay'
+  const [showSchedule, setShowSchedule] = useState(false)
+  const [scheduleNotice, setScheduleNotice] = useState(null)
   const [coHosts, setCoHosts] = useState([])
   const navigate = useNavigate()
   const [meetings, setMeetings] = useState([])
@@ -68,6 +75,47 @@ export default function HomePage({ onCreated }) {
       setCreating(false)
     }
   }
+  async function schedule(event) {
+    event.preventDefault()
+    setCreating(true)
+    setFormError('')
+    const form = new FormData(event.currentTarget)
+    let meeting
+    try {
+      const startAt = parseScheduleInput(form.get('scheduledAt'))
+      meeting = await api.schedule({
+        title: form.get('title').trim(),
+        maxParticipants: Number(form.get('maxParticipants')),
+        coHostIds: coHosts.map((user) => user.id),
+        scheduledAt: startAt.toISOString(),
+      })
+    } catch (error) {
+      setFormError(error.message)
+      setCreating(false)
+      return
+    }
+    let warning = ''
+    if (form.get('autoRecord') === 'on') {
+      const duration = Number(form.get('recordMinutes'))
+      try {
+        // Không gửi startAt: máy chủ dùng đúng giờ bắt đầu đã hẹn của cuộc họp.
+        await api.createRecordingSchedule(meeting.id, duration > 0 ? { durationMinutes: duration } : {})
+      } catch (error) {
+        warning = 'Chưa hẹn được tự ghi hình: ' + error.message
+      }
+    }
+    setCreating(false)
+    setShowSchedule(false)
+    setCoHosts([])
+    setScheduleNotice({
+      kind: warning ? 'error' : 'info',
+      message:
+        'Đã lên lịch "' + meeting.title + '" lúc ' + formatSchedule(meeting.scheduledAt) + '.' +
+        (warning ? ' ' + warning : ''),
+      id: meeting.id,
+    })
+    load()
+  }
   function join(event) {
     event.preventDefault()
     setJoinError('')
@@ -88,6 +136,21 @@ export default function HomePage({ onCreated }) {
       <Header />
       <main className="dashboard">
         <Notice kind="info">{location.state?.accountMessage}</Notice>
+        <Notice kind={scheduleNotice?.kind}>
+          {scheduleNotice && (
+            <>
+              <span>{scheduleNotice.message}</span>{' '}
+              <CopyInvite id={scheduleNotice.id} compact />
+              <button
+                className="notice-close"
+                aria-label="Đóng thông báo"
+                onClick={() => setScheduleNotice(null)}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </Notice>
         <div className="home-workspace">
           <div className="home-start">
             <div className="home-greeting">
@@ -114,8 +177,16 @@ export default function HomePage({ onCreated }) {
                 </span>
                 Tham gia
               </button>
-              <span title={scheduleReason}>
-                <button className="launch-action" aria-describedby={basic ? 'schedule-reason' : undefined} disabled>
+              <span title={basic ? scheduleReason : 'Hẹn cuộc họp vào giờ khác, ví dụ sáng mai'}>
+                <button
+                  className="launch-action"
+                  aria-describedby={basic ? 'schedule-reason' : undefined}
+                  disabled={basic}
+                  onClick={() => {
+                    setFormError('')
+                    setShowSchedule(true)
+                  }}
+                >
                   <span>
                     <Icon name="calendar" />
                   </span>
@@ -180,8 +251,10 @@ export default function HomePage({ onCreated }) {
                     <article className="meeting-card" key={meeting.id}>
                       <h3>{meeting.title}</h3>
                       <p>
-                        Bắt đầu{' '}
-                        {new Date(meeting.createdAt).toLocaleString('vi-VN')}
+                        {meeting.scheduledAt ? 'Hẹn lúc ' : 'Bắt đầu '}
+                        {meeting.scheduledAt
+                          ? formatSchedule(meeting.scheduledAt)
+                          : new Date(meeting.createdAt).toLocaleString('vi-VN')}
                       </p>
                       <span className="role-badge">
                         {roleLabels[meeting.myRole] || 'Thành viên'}
@@ -252,6 +325,66 @@ export default function HomePage({ onCreated }) {
                 </label>
                 <button className="primary" disabled={creating}>
                   {creating ? 'Đang tạo…' : 'Tạo và vào phòng →'}
+                </button>
+              </div>
+            </form>
+          </FormDialog>
+        )}
+        {showSchedule && (
+          <FormDialog
+            title="Lên lịch cuộc họp"
+            busy={creating}
+            onClose={() => setShowSchedule(false)}
+          >
+            <form className="create-form" onSubmit={schedule}>
+              <div className="section-heading">
+                <h2>Lên lịch cuộc họp</h2>
+                <span className="muted">Tới giờ hẹn mọi người vào thẳng phòng</span>
+              </div>
+              <Notice>{formError}</Notice>
+              <div className="form-grid">
+                <label>
+                  Tiêu đề cuộc họp
+                  <input
+                    name="title"
+                    autoFocus
+                    placeholder="Ví dụ: Họp giao ban sáng mai"
+                    required
+                  />
+                </label>
+                <label>
+                  Bắt đầu lúc
+                  <input
+                    name="scheduledAt"
+                    type="datetime-local"
+                    defaultValue={toLocalInputValue(defaultScheduleStart())}
+                    min={toLocalInputValue(new Date())}
+                    required
+                  />
+                </label>
+                <label>
+                  Số người tối đa
+                  <input
+                    name="maxParticipants"
+                    type="number"
+                    defaultValue="100"
+                    min="1"
+                    required
+                  />
+                </label>
+                <label>
+                  Tự dừng ghi sau (phút, để trống = tới khi dừng)
+                  <input name="recordMinutes" type="number" min="1" max="1440" />
+                </label>
+              </div>
+              <CoHostPicker selected={coHosts} onChange={setCoHosts} />
+              <div className="section-heading">
+                <label className="check">
+                  <input name="autoRecord" type="checkbox" /> Tự động ghi hình
+                  khi tới giờ (mọi người trong phòng sẽ được thông báo)
+                </label>
+                <button className="primary" disabled={creating}>
+                  {creating ? 'Đang lên lịch…' : 'Lên lịch'}
                 </button>
               </div>
             </form>

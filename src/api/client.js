@@ -1,5 +1,8 @@
 const base = import.meta.env?.VITE_MEETING_API_URL || '/meeting-api'
 
+/** URL đầy đủ của đường dẫn API (dùng cho link phát/tải video có token). */
+export const apiUrl = (path) => `${base.replace(/\/$/, '')}${path}`
+
 export class ApiError extends Error {
   constructor(message, status) {
     super(message)

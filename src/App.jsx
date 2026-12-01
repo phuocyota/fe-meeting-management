@@ -17,6 +17,7 @@ import AdminUsersPage from './pages/AdminUsersPage'
 import GuidePage from './pages/GuidePage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
+import RecordingsPage from './pages/RecordingsPage'
 import './App.css'
 import './meeting-ui.css'
 import './theme.css'
@@ -77,6 +78,7 @@ function AppRoutes() {
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<HomePage onCreated={setAdmission} />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/recordings" element={<RecordingsPage />} />
           <Route element={<AdminRoute />}>
             <Route path="/users/new" element={<AccountPage key="create" create />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />

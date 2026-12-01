@@ -1447,3 +1447,70 @@ button.primary:hover,
   border: 0;
   border-radius: 0;
 }
+
+/* Ghi hình */
+.recording-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fff;
+  background: #c62828;
+  white-space: nowrap;
+}
+.recording-badge.scheduled {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  opacity: 0.8;
+}
+.recording-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.recording-badge .recording-dot {
+  background: #fff;
+  animation: recording-pulse 1.4s ease-in-out infinite;
+}
+.recording-toggle .recording-dot {
+  background: #e53935;
+}
+.recording-toggle.is-recording {
+  color: #e53935;
+}
+@keyframes recording-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recording-badge .recording-dot {
+    animation: none;
+  }
+}
+.recording-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.recording-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.recording-item h3 {
+  margin: 0 0 4px;
+}
+.recording-player {
+  width: min(960px, 85vw);
+  max-height: 70vh;
+  background: #000;
+}

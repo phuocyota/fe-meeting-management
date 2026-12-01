@@ -203,6 +203,7 @@ export function Header({ dark = false }) {
               <p className="account-tier">Hạng tài khoản: {accountRoleLabels[session.user.role]}</p>
             )}
             <Link to="/account">Tài khoản của tôi</Link>
+            <Link to="/recordings">Bản ghi cuộc họp</Link>
             {session.user.role === 'admin' && (
               <>
                 <Link to="/users/new">Tạo tài khoản</Link>
