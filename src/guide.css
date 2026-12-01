@@ -127,7 +127,42 @@
 .app-header .header-help {
   white-space: nowrap;
 }
+/* ---------- Nút cài app (PWA) ---------- */
+.install-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent, #1769df);
+  border: 0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+.install-app svg {
+  width: 16px;
+  height: 16px;
+}
+.install-guide ol {
+  margin: 12px 0 18px;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.install-guide li + li {
+  margin-top: 6px;
+}
+
 @media (max-width: 560px) {
+  .app-header .install-app {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+  }
   html,
   body {
     overflow-x: hidden;

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { accountRoleLabels } from '../utils/account'
 import Icon from './Icon'
+import InstallAppButton from './InstallApp'
 
 export function Notice({ children, kind = 'error' }) {
   return children ? (
@@ -186,6 +187,7 @@ export function Header({ dark = false }) {
         >
           Hướng dẫn
         </Link>
+        <InstallAppButton />
         <ThemeToggle />
         {session && (
           <PopupMenu
