@@ -105,3 +105,82 @@
     display: none;
   }
 }
+
+/* ---------- Trang chủ trên điện thoại ---------- */
+/* Hai nút cuối được bọc trong <span title> nên phải căn giữa giống các nút còn lại. */
+.home-launcher > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.home-launcher > .launch-action,
+.home-launcher > span > .launch-action {
+  justify-self: center;
+}
+.app-header .brand {
+  min-width: 0;
+}
+.app-header .brand > span {
+  white-space: nowrap;
+}
+.app-header .header-help {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+  /* Header xuống 2 dòng: logo + tên ở trên, các nút ở dưới. */
+  .app-header,
+  .app-header:not(.dark-header) {
+    height: auto;
+    min-height: 0;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 8px;
+    padding: 10px 12px;
+  }
+  .app-header .brand {
+    gap: 8px;
+    font-size: 16px;
+  }
+  .app-header .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .app-header .brand .brand-partner {
+    display: block;
+    height: 30px;
+  }
+  /* Các nút còn lại nằm cùng dòng với logo khi đủ chỗ, thiếu chỗ thì xuống dòng bên phải. */
+  .app-header .header-actions {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .app-header .header-help {
+    display: none;
+  }
+  .app-header .theme-toggle {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  /* Chỉ hiện avatar, ẩn tên và mũi tên. */
+  .app-header .account-menu > summary {
+    padding: 3px;
+    gap: 0;
+  }
+  .app-header .account-menu > summary > span:not(.avatar) {
+    display: none;
+  }
+  .home-launcher {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 12px;
+    width: 100%;
+  }
+  .launch-action {
+    width: 100%;
+  }
+}
