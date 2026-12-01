@@ -26,7 +26,7 @@ Vai trò của mỗi người trong phòng nằm ở **participant metadata** `{
 
 | `user.role` | Thời lượng cuộc họp tự tạo | Quyền thêm |
 | --- | --- | --- |
-| `basic` | Tối đa 15 phút **tính từ lúc tạo** (`meeting.expiresAt`); hết giờ server tự kết thúc cho mọi người. Không lên lịch được (403) | |
+| `basic` | Hiện **không giới hạn** (`expiresAt: null`), lên lịch được. Giới hạn chỉ bật khi server đặt `MEETING_BASIC_MAX_MINUTES` > 0: khi đó tối đa N phút **tính từ lúc tạo** (`meeting.expiresAt`), hết giờ server tự kết thúc cho mọi người, và không lên lịch được (403) | |
 | `pro` | Không giới hạn (`expiresAt: null`) | |
 | `admin` | Không giới hạn | Tạo tài khoản cho người khác, đổi hạng tài khoản |
 
@@ -37,7 +37,7 @@ Tự đăng ký luôn là `basic`. Hạng đổi có hiệu lực ngay ở reque
 0. **Đăng nhập** (`/login`): tên đăng nhập + mật khẩu → `POST /auth/login`. Lưu `accessToken`, `expiresAt` và `user` (có `role`). Gặp 401 ở bất kỳ API nào thì xoá phiên và quay về `/login`.
    - **Tạo tài khoản** (liên kết ở màn đăng nhập): tên hiển thị + tên đăng nhập + mật khẩu → `POST /auth/register`. Trả đúng dạng `/auth/login` nên lưu phiên và vào thẳng trang chủ. Trùng tên đăng nhập: 409 "Tên đăng nhập đã tồn tại".
 1. **Danh sách**: `GET /meetings` trả các cuộc họp đang diễn ra hoặc đã lên lịch mà tôi đã được vào (cuộc họp đã lên lịch có `scheduledAt`; nên hiển thị giờ hẹn). Nút "Tạo cuộc họp" gọi `POST /meetings`, nút "Lên lịch" gọi `POST /meetings/schedule`.
-2. **Tạo cuộc họp**: `POST /meetings`, kết quả giống một lần `join` thành công (có `token`), nên vào phòng ngay. Tài khoản `basic`: nên báo trước "tối đa 15 phút" và khoá nút Lên lịch.
+2. **Tạo cuộc họp**: `POST /meetings`, kết quả giống một lần `join` thành công (có `token`), nên vào phòng ngay. Không còn báo trước giới hạn thời lượng hay khoá nút Lên lịch theo hạng; hạn thật nằm ở `meeting.expiresAt`.
    - **Lên lịch họp**: `POST /meetings/schedule { title, scheduledAt, maxParticipants?, coHostIds? }` trả `MeetingView` (không có token). Chia sẻ link `/meeting/:id` cho người tham gia. Cuộc họp đã lên lịch **không có phòng chờ**: tới giờ hẹn ai có link (tài khoản hoặc khách) cũng vào thẳng. Trước giờ hẹn chỉ chủ trì/đồng chủ trì vào được để chuẩn bị.
 3. **Vào cuộc họp qua link** `/meeting/:id`:
    - **Chưa đăng nhập**: hiện hai lựa chọn: "Đăng nhập" (về `/login` rồi quay lại link) hoặc "Tham gia với tư cách khách" (ô nhập tên). Khách gọi `POST /meetings/:id/guest { name }`, nhận `guest.accessToken` cùng `status`. Lưu token khách theo từng cuộc họp (ví dụ `sessionStorage` key `guest:<meetingId>`). Từ đó khách dùng token này để gọi lại `join` (polling phòng chờ) và các API khác cho khách. Nếu `status: "locked"` hoặc `"not_started"` thì không có token (`guest: null`).
@@ -131,7 +131,7 @@ Tài khoản đầu tiên tạo bằng lệnh ở backend (`npm run user:create`
 | --- | --- | --- | --- | --- |
 | `POST` | `/meetings/:id/guest` (công khai) | | `{ name }` | JoinResult + `guest: { id, name, accessToken, expiresAt } \| null` |
 | `POST` | `/meetings` | không | `{ title, waitingRoom?, maxParticipants?, coHostIds? }` (`coHostIds` là id tài khoản) | JoinResult (admitted) |
-| `POST` | `/meetings/schedule` | không | `{ title, scheduledAt, maxParticipants?, coHostIds? }`. `scheduledAt` là ISO 8601 có múi giờ (ví dụ `2026-12-01T09:00:00+07:00`), phải ở tương lai, tối đa 1 năm; không nhận `waitingRoom` | `MeetingView` (`waitingRoom: false`, có `scheduledAt`). Sai giờ: 400. Tài khoản `basic`: 403 |
+| `POST` | `/meetings/schedule` | không | `{ title, scheduledAt, maxParticipants?, coHostIds? }`. `scheduledAt` là ISO 8601 có múi giờ (ví dụ `2026-12-01T09:00:00+07:00`), phải ở tương lai, tối đa 1 năm; không nhận `waitingRoom` | `MeetingView` (`waitingRoom: false`, có `scheduledAt`). Sai giờ: 400. Tài khoản `basic` khi bật giới hạn thời lượng: 403 |
 | `GET` | `/meetings` | không | | `MeetingView[]` |
 | `GET` | `/meetings/:id` | có | | `MeetingView` |
 | `POST` | `/meetings/:id/join` | có | | JoinResult |

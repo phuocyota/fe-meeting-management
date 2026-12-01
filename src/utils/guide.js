@@ -37,12 +37,11 @@ export const guideCategories = [
         title: 'Hạng tài khoản: Thường, Pro, Quản trị',
         steps: [
           'Xem hạng hiện tại trong menu tài khoản (bấm vào tên ở góc trên).',
-          'Thường: tạo được cuộc họp ngay, mỗi cuộc họp tối đa 15 phút, chưa dùng được Lên lịch.',
-          'Pro: không bị giới hạn 15 phút.',
-          'Quản trị: như Pro, thêm quyền tạo tài khoản và đổi hạng tài khoản.',
+          'Thường và Pro: tạo và lên lịch cuộc họp, không giới hạn thời lượng.',
+          'Quản trị: thêm quyền tạo tài khoản và đổi hạng tài khoản.',
         ],
         tips: ['Muốn nâng hạng, hãy liên hệ quản trị viên của đơn vị.'],
-        keywords: 'basic pro admin giới hạn 15 phút nâng cấp',
+        keywords: 'basic pro admin nâng cấp',
       },
       {
         id: 'doi-thong-tin',
@@ -80,7 +79,6 @@ export const guideCategories = [
           'Giữ "Bật phòng chờ" nếu muốn duyệt từng người trước khi vào.',
           'Bấm "Tạo và vào phòng →". Bạn là chủ trì của cuộc họp.',
         ],
-        tips: ['Tài khoản Thường: cuộc họp tự kết thúc sau 15 phút, có cảnh báo khi còn 2 phút.'],
         keywords: 'new meeting tạo phòng host chủ trì',
       },
       {

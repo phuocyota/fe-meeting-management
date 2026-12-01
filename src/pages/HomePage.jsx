@@ -15,8 +15,6 @@ import {
 export default function HomePage({ onCreated }) {
   const { api, session } = useAuth()
   const location = useLocation()
-  const basic = session.user.role === 'basic'
-  const scheduleReason = 'Tài khoản thường chỉ tạo được cuộc họp ngay'
   const [showSchedule, setShowSchedule] = useState(false)
   const [scheduleNotice, setScheduleNotice] = useState(null)
   const [coHosts, setCoHosts] = useState([])
@@ -156,7 +154,6 @@ export default function HomePage({ onCreated }) {
             <div className="home-greeting">
               <h1>Xin chào, {session?.user?.name}</h1>
               <p>Bắt đầu cuộc họp mới hoặc tham gia bằng link mời.</p>
-              {basic && <p>Cuộc họp của tài khoản thường tối đa 15 phút</p>}
             </div>
             <section className="home-launcher" aria-label="Bắt đầu cuộc họp">
               <button
@@ -177,11 +174,9 @@ export default function HomePage({ onCreated }) {
                 </span>
                 Tham gia
               </button>
-              <span title={basic ? scheduleReason : 'Hẹn cuộc họp vào giờ khác, ví dụ sáng mai'}>
+              <span title="Hẹn cuộc họp vào giờ khác, ví dụ sáng mai">
                 <button
                   className="launch-action"
-                  aria-describedby={basic ? 'schedule-reason' : undefined}
-                  disabled={basic}
                   onClick={() => {
                     setFormError('')
                     setShowSchedule(true)
@@ -192,7 +187,6 @@ export default function HomePage({ onCreated }) {
                   </span>
                   Lên lịch
                 </button>
-                {basic && <small id="schedule-reason">{scheduleReason}</small>}
               </span>
               <span title="Sắp có">
                 <button className="launch-action" disabled>
