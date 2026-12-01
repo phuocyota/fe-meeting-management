@@ -157,6 +157,17 @@
   margin-top: 6px;
 }
 
+/* Trang đăng nhập: nút cài app + đổi giao diện nổi ở góc trên bên phải. */
+.login-top-actions {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 560px) {
   .app-header .install-app {
     height: 36px;

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { Brand, Notice, ThemeToggle } from '../components/Common'
+import InstallAppButton from '../components/InstallApp'
 import { accountCredentials } from '../utils/account'
 
 export default function LoginPage({ create = false }) {
@@ -36,7 +37,10 @@ export default function LoginPage({ create = false }) {
   }
   return (
     <main className="login-layout">
-      <ThemeToggle className="floating-theme-toggle" />
+      <div className="login-top-actions">
+        <InstallAppButton />
+        <ThemeToggle />
+      </div>
       <section className="login-form-wrap">
         <form className="card login-form" onSubmit={submit}>
           <Brand />
