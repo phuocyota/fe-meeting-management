@@ -179,6 +179,13 @@ export function Header({ dark = false }) {
     <header className={`app-header ${dark ? 'dark-header' : ''}`}>
       <Brand />
       <div className="header-actions">
+        <Link
+          className="header-help"
+          to="/huong-dan"
+          {...(dark ? { target: '_blank', rel: 'noreferrer' } : {})}
+        >
+          Hướng dẫn
+        </Link>
         <ThemeToggle />
         {session && (
           <PopupMenu

@@ -6,6 +6,7 @@ import {
   metadataRole,
   meetingErrorStatus,
 } from '../src/utils/meeting.js'
+import { guideCategories, searchGuide } from '../src/utils/guide.js'
 import { ApiError, errorMessage, request } from '../src/api/client.js'
 
 test('role boundaries: host is protected, cohost must be demoted before kick/publish lock', () => {
@@ -142,4 +143,14 @@ test('404 distinguishes a missing meeting from an ended meeting', () => {
     meetingErrorStatus({ status: 403, message: 'Không có quyền' }),
     'error',
   )
+})
+
+test('guide library: unique ids and accent-insensitive search', () => {
+  const ids = guideCategories.flatMap((c) => [c.id, ...c.articles.map((a) => a.id)])
+  assert.equal(new Set(ids).size, ids.length)
+  assert.equal(searchGuide('  '), guideCategories)
+  const found = searchGuide('chia se man hinh').flatMap((c) => c.articles.map((a) => a.id))
+  assert.ok(found.includes('chia-se-man-hinh'))
+  assert.ok(searchGuide('Đồng CHỦ trì').length > 0)
+  assert.deepEqual(searchGuide('xyzkhongco'), [])
 })

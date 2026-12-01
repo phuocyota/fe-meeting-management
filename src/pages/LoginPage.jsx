@@ -86,6 +86,9 @@ export default function LoginPage({ create = false }) {
           <Link className="button" to={create ? '/login' : '/register'} state={location.state}>
             {create ? 'Đăng nhập' : 'Tạo tài khoản'}
           </Link>
+          <Link className="login-help" to="/huong-dan">
+            Hướng dẫn sử dụng
+          </Link>
         </form>
       </section>
     </main>

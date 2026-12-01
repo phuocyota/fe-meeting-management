@@ -14,11 +14,13 @@ import { useAuth } from './auth/context'
 import MeetingAccess from './components/MeetingAccess'
 import AccountPage from './pages/AccountPage'
 import AdminUsersPage from './pages/AdminUsersPage'
+import GuidePage from './pages/GuidePage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import './App.css'
 import './meeting-ui.css'
 import './theme.css'
+import './guide.css'
 
 const MeetingPage = lazy(() => import('./pages/MeetingPage'))
 function ProtectedRoute() {
@@ -62,6 +64,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/login" element={<LoginPage key="login" />} />
         <Route path="/register" element={<LoginPage key="register" create />} />
+        <Route path="/huong-dan" element={<GuidePage />} />
         <Route
           path="/meeting/:id"
           element={

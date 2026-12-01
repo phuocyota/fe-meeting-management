@@ -1,0 +1,107 @@
+/* Thư viện hướng dẫn sử dụng. */
+.guide-page {
+  padding-bottom: 60px;
+}
+.guide-heading h1 {
+  margin: 0;
+}
+.guide-search input {
+  width: 100%;
+  max-width: 560px;
+}
+.guide-layout {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 28px;
+  align-items: start;
+  margin-top: 20px;
+}
+.guide-nav {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+}
+.guide-nav a {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.guide-nav a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.guide-nav small {
+  color: var(--muted);
+}
+.guide-category {
+  scroll-margin-top: 16px;
+  margin-bottom: 28px;
+}
+.guide-category h2 {
+  margin: 0;
+}
+.guide-category > p {
+  margin: 4px 0 12px;
+}
+.guide-article {
+  scroll-margin-top: 16px;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.guide-article summary {
+  cursor: pointer;
+  padding: 14px 18px;
+  font-weight: 600;
+}
+.guide-article[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+.guide-article ol {
+  margin: 0;
+  padding: 14px 18px 14px 40px;
+  line-height: 1.6;
+}
+.guide-tips {
+  margin: 0 18px 16px;
+  padding: 10px 14px 10px 32px;
+  line-height: 1.6;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+}
+.header-help {
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.header-help:hover {
+  background: var(--hover);
+}
+.login-help {
+  text-align: center;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .guide-layout {
+    grid-template-columns: 1fr;
+  }
+  .guide-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .guide-nav a {
+    white-space: nowrap;
+  }
+  .guide-nav small {
+    display: none;
+  }
+}
