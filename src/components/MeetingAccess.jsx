@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AuthContext, useAuth } from '../auth/context'
 import { meetingApi } from '../api/meetings'
 import { Header, Notice } from './Common'
 import { formatSchedule, untilStart } from '../utils/meeting'
+
+/** Vé đã gửi đi: StrictMode/remount không đổi vé hai lần (lần hai sẽ bị từ chối vì vé dùng một lần). */
+const redeemedTickets = new Set()
 
 function readGuest(id) {
   try {
@@ -20,6 +23,11 @@ export default function MeetingAccess({ children }) {
   // Link từ hệ thống ngoài: /meeting/:id?name=Tên vào thẳng với tư cách khách, không cần bấm nút.
   const [searchParams] = useSearchParams()
   const linkName = (searchParams.get('name') || '').trim().slice(0, 100)
+  // Link vào thẳng cho chủ trì (hệ thống sales cấp): /meeting/:id?ticket=<vé dùng một lần>.
+  const ticket = searchParams.get('ticket') || ''
+  const navigate = useNavigate()
+  const [ticketError, setTicketError] = useState('')
+  const [redeeming, setRedeeming] = useState(Boolean(ticket))
   const [notStarted, setNotStarted] = useState(null)
   const [guest, setGuest] = useState(() => readGuest(id))
   const [admission, setAdmission] = useState(null)
@@ -30,6 +38,28 @@ export default function MeetingAccess({ children }) {
     () => meetingApi(auth.session?.accessToken || guest?.accessToken),
     [auth.session?.accessToken, guest?.accessToken],
   )
+
+  useEffect(() => {
+    if (!ticket || redeemedTickets.has(ticket)) return
+    const timer = setTimeout(async () => {
+      redeemedTickets.add(ticket)
+      setRedeeming(true)
+      // Bỏ vé khỏi thanh địa chỉ ngay: không lưu vào lịch sử, không lộ khi chia sẻ màn hình/copy link.
+      navigate(`/meeting/${encodeURIComponent(id)}`, { replace: true })
+      try {
+        await auth.loginWithTicket(ticket)
+      } catch (error) {
+        // Vé đã dùng nhưng trình duyệt này đã đăng nhập (mở lại link cũ): vào phòng như bình thường.
+        if (!auth.session)
+          setTicketError(
+            `${error.message}. Vui lòng đăng nhập hoặc xin link mới.`,
+          )
+      } finally {
+        setRedeeming(false)
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [ticket, id, navigate, auth])
 
   useEffect(() => {
     function expired(event) {
@@ -106,6 +136,21 @@ export default function MeetingAccess({ children }) {
     await requestGuest(name)
   }
 
+  if ((ticket || redeeming) && !ticketError)
+    return (
+      <>
+        <Header dark />
+        <main className="meeting-gate">
+          <section className="card gate-card">
+            <span className="gate-symbol gate-spinner" aria-hidden="true">
+              ◈
+            </span>
+            <h1>Đang đăng nhập vào cuộc họp…</h1>
+          </section>
+        </main>
+      </>
+    )
+
   if (auth.session || guest)
     return (
       <AuthContext.Provider
@@ -159,6 +204,7 @@ export default function MeetingAccess({ children }) {
       <main className="meeting-gate">
         <section className="card gate-card">
           <h1>Tham gia cuộc họp</h1>
+          <Notice>{ticketError}</Notice>
           <Link
             className="button primary full"
             to="/login"

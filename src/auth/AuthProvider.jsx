@@ -89,6 +89,12 @@ export default function AuthProvider({ children }) {
       method: 'POST', body: { username, password },
     }))
   }, [saveSession])
+  /** Link vào thẳng cuộc họp: đổi vé dùng một lần lấy phiên; trả meetingId của vé. */
+  const loginWithTicket = useCallback(async (ticket) => {
+    const result = await request('/auth/ticket', { method: 'POST', body: { ticket } })
+    saveSession(result)
+    return result.meetingId
+  }, [saveSession])
   const register = useCallback(async ({ name, username, password }) => {
     saveSession(await request('/auth/register', {
       method: 'POST', body: { name, username, password },
@@ -99,7 +105,7 @@ export default function AuthProvider({ children }) {
     [session?.accessToken],
   )
   return (
-    <AuthContext.Provider value={{ session, login, register, logout, api, expired, updateUser, checkingAccountRole: Boolean(token && token !== verifiedToken), identityId: session?.user.id }}>
+    <AuthContext.Provider value={{ session, login, loginWithTicket, register, logout, api, expired, updateUser, checkingAccountRole: Boolean(token && token !== verifiedToken), identityId: session?.user.id }}>
       {children}
     </AuthContext.Provider>
   )
