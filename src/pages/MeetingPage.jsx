@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { LiveKitRoom } from '@livekit/components-react'
-import { DisconnectReason } from 'livekit-client'
+import { AudioPresets, DisconnectReason, VideoPresets } from 'livekit-client'
 import { useAuth } from '../auth/context'
 import { Header, Notice } from '../components/Common'
 import MeetingRoom from '../components/MeetingRoom'
@@ -11,6 +11,16 @@ import {
   meetingErrorStatus,
   untilStart,
 } from '../utils/meeting'
+
+const ROOM_OPTIONS = {
+  adaptiveStream: true,
+  dynacast: true,
+  videoCaptureDefaults: { resolution: VideoPresets.h540.resolution },
+  publishDefaults: {
+    audioPreset: AudioPresets.speech,
+    videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+  },
+}
 
 const statusCopy = {
   missing: ['Không tìm thấy cuộc họp', 'Kiểm tra lại link hoặc mã cuộc họp.'],
@@ -267,6 +277,7 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
     return (
       <LiveKitRoom
         key={`${id}-${generation}`}
+        options={ROOM_OPTIONS}
         serverUrl={admission.serverUrl}
         token={admission.token}
         audio={

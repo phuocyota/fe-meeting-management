@@ -89,7 +89,7 @@ let signupProfile = { id: 'new-self', name: 'Lan Nguyễn', username: 'lan.nguye
 let signupConflict = true
 let cohost = { id: 'cohost', name: 'Đồng chủ trì An', username: 'an', role: 'basic' }
 let connectedRoom
-const { Room, RoomEvent, ConnectionState } = await import('livekit-client')
+const { AudioPresets, Room, RoomEvent, ConnectionState, Track } = await import('livekit-client')
 const originalOn = Room.prototype.on
 async function fakeConnect() {
   await wait(20)
@@ -401,12 +401,12 @@ try {
     JSON.parse(localStorage.getItem('enterprise-meeting.session.v2')).user,
     signupProfile,
   )
-  assert.ok(body().includes('Cuộc họp của tài khoản thường tối đa 15 phút'))
-  assert.equal(button('Lên lịch').disabled, true)
-  assert.equal(
-    document.getElementById(button('Lên lịch').getAttribute('aria-describedby')).textContent,
-    'Tài khoản thường chỉ tạo được cuộc họp ngay',
+  button('Lên lịch').click()
+  await until(
+    () => document.querySelector('dialog[open] [name=scheduledAt]'),
+    'basic account can open the schedule form',
   )
+  document.querySelector('[aria-label="Đóng hộp thoại"]').click()
   const userSearchCount = calls.filter((call) => call.url.includes('/users')).length
   for (const [role, label] of [['basic', 'Thường'], ['pro', 'Pro']]) {
     if (role === 'pro') {
@@ -421,7 +421,6 @@ try {
       await until(() => window.location.pathname === '/', `${role} blocked from ${path}`)
     }
   }
-  assert.ok(!body().includes('Cuộc họp của tài khoản thường tối đa 15 phút'))
   assert.equal(calls.filter((call) => call.url.includes('/users')).length, userSearchCount)
   document.querySelector('.account-menu summary').click()
   button('Đăng xuất').click()
@@ -534,6 +533,30 @@ try {
   assert.match(clock().textContent, /^Còn (02:00|01:59)$/)
   document.querySelector('.room-notices [aria-label="Đóng thông báo"]').click()
   await until(() => !body().includes(expiryWarning), 'expiry warning can be dismissed')
+  assert.deepEqual(
+    connectedRoom.options.publishDefaults.audioPreset,
+    AudioPresets.speech,
+  )
+  const roomRequestCount = () => calls.filter(
+    ({ url }) => url.endsWith('/room') || url.endsWith('/members?status=pending'),
+  ).length
+  const beforeTrackEvents = roomRequestCount()
+  for (const event of [
+    RoomEvent.TrackMuted,
+    RoomEvent.TrackUnmuted,
+    RoomEvent.TrackPublished,
+    RoomEvent.TrackUnpublished,
+    RoomEvent.LocalTrackPublished,
+    RoomEvent.LocalTrackUnpublished,
+  ]) {
+    connectedRoom.emit(
+      event,
+      { source: Track.Source.Camera },
+      connectedRoom.localParticipant,
+    )
+  }
+  await wait(250)
+  assert.equal(roomRequestCount(), beforeTrackEvents, 'track events do not refetch room or lobby')
   assert.ok(
     body().includes('Khách Bình'),
     'waiting room is visible above the member list',
@@ -1432,7 +1455,7 @@ try {
     'pending camera stops when permission resolves',
   )
   console.log(
-    'PASS self-signup validation/409/session, tier menu and guards, account search/role/last-admin 409, 15-minute limit and countdown/one-time warning.',
+    'PASS self-signup validation/409/session, basic scheduling form, tier menu and guards, account search/role/last-admin 409, countdown/one-time warning, speech preset and track events without room/lobby refetch.',
   )
   console.log(
     'PASS React DOM: username login/return link; account create/update/current password; user search/cohost selection/create admission; guest name/locked/poll/admit/session resume/per-meeting tokens/401/route isolation; API names and guest badges in tiles/people/lobby; admin guest boundaries; gallery/speaker/highlight; panels/chat unread/lobby and permission toasts; settings/realtime/media permissions/hand; leave menu outside click/Escape/cancel/confirmed DELETE; leave/kick/token renewal including preview/ended/account 401; preview device selection, permission grants, denied capture, choices and track cleanup including late resolution; Enter chat submission.',

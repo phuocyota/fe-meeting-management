@@ -12,7 +12,7 @@ import {
   useTracks,
   useSpeakingParticipants,
 } from '@livekit/components-react'
-import { ConnectionState, Track } from 'livekit-client'
+import { ConnectionState, RoomEvent, Track } from 'livekit-client'
 import { useAuth } from '../auth/context'
 import { useDisplayName } from '../hooks/useDisplayName'
 import { useRoomState } from '../hooks/useRoomState'
@@ -24,6 +24,19 @@ import AdminPanel from './AdminPanel'
 import Icon from './Icon'
 import DevicePicker from './DevicePicker'
 import ParticipantMedia from './ParticipantMedia'
+
+const PARTICIPANT_UPDATE_EVENTS = [
+  RoomEvent.ParticipantConnected,
+  RoomEvent.ParticipantDisconnected,
+  RoomEvent.ParticipantNameChanged,
+  RoomEvent.ParticipantMetadataChanged,
+  RoomEvent.TrackMuted,
+  RoomEvent.TrackUnmuted,
+  RoomEvent.TrackPublished,
+  RoomEvent.TrackUnpublished,
+  RoomEvent.LocalTrackPublished,
+  RoomEvent.LocalTrackUnpublished,
+]
 
 function MeetingClock({ startedAt, expiresAt, onExpiryWarning }) {
   const [now, setNow] = useState(() => Date.now())
@@ -288,7 +301,7 @@ function MoreControls({ children }) {
       </button>
       <div
         id="extra-actions"
-        className={`extra-actions ${expanded ? 'is-open' : ''}`}
+        className={`extra-actions live-toolbar-actions ${expanded ? 'is-open' : ''}`}
         onClick={(event) => {
           if (event.target.closest('button:not(:disabled)')) setExpanded(false)
         }}
@@ -302,7 +315,7 @@ function MoreControls({ children }) {
 function ChatPanel({ allowed, report, active, onUnread }) {
   const { chatMessages, send, isSending } = useChat()
   const displayName = useDisplayName()
-  const participants = useParticipants()
+  const participants = useParticipants({ updateOnlyOn: PARTICIPANT_UPDATE_EVENTS })
   const bottom = useRef(null)
   const [draft, setDraft] = useState('')
   const seen = useRef(0)
@@ -415,7 +428,7 @@ function ChatPanel({ allowed, report, active, onUnread }) {
 function ParticipantsPanel({ view, id }) {
   const { identityId } = useAuth()
   const displayName = useDisplayName()
-  const participants = useParticipants()
+  const participants = useParticipants({ updateOnlyOn: PARTICIPANT_UPDATE_EVENTS })
   return (
     <aside className="side-panel">
       <div className="panel-heading">
@@ -507,7 +520,7 @@ export default function MeetingRoom({
   const [mode, setMode] = useState('gallery')
   const [stripCollapsed, setStripCollapsed] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const liveParticipants = useParticipants()
+  const liveParticipants = useParticipants({ updateOnlyOn: PARTICIPANT_UPDATE_EVENTS })
   const sharing = useTracks([Track.Source.ScreenShare], {
     onlySubscribed: false,
   }).some((track) => track.publication && !track.publication.isMuted)
@@ -914,13 +927,6 @@ export default function MeetingRoom({
                 <ToolbarLabel label={expanded ? 'Thu nhỏ' : 'Mở rộng'} />
               </button>
             )}
-            <RecordingButton
-              canManage={recording.enabled && recording.canManage}
-              recording={recording.recording}
-              busy={recording.busy}
-              onStart={recording.start}
-              onStop={recording.stop}
-            />
             <MoreControls>
               <span title={!screenAllowed ? reason : 'Chia sẻ màn hình'}>
                 <MediaControl
@@ -957,6 +963,13 @@ export default function MeetingRoom({
                   <ToolbarLabel label="Bảo mật" />
                 </button>
               )}
+              <RecordingButton
+                canManage={recording.enabled && recording.canManage}
+                recording={recording.recording}
+                busy={recording.busy}
+                onStart={recording.start}
+                onStop={recording.stop}
+              />
             </MoreControls>
           </div>
         </div>

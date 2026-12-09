@@ -92,7 +92,6 @@ export function useRoomState(id, admission, report) {
     function trackMuted(publication, participant) {
       if (participant?.isLocal && publication.source === 'microphone')
         report('Mic của bạn đã được tắt.', 'info')
-      schedule()
     }
     const handlers = [
       [RoomEvent.Connected, schedule],
@@ -104,11 +103,6 @@ export function useRoomState(id, admission, report) {
       [RoomEvent.ParticipantConnected, schedule],
       [RoomEvent.ParticipantDisconnected, schedule],
       [RoomEvent.TrackMuted, trackMuted],
-      [RoomEvent.TrackUnmuted, schedule],
-      [RoomEvent.TrackPublished, schedule],
-      [RoomEvent.TrackUnpublished, schedule],
-      [RoomEvent.LocalTrackPublished, schedule],
-      [RoomEvent.LocalTrackUnpublished, schedule],
     ]
     handlers.forEach(([event, handler]) => room.on(event, handler))
     sync()
