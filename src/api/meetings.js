@@ -12,6 +12,7 @@ export function meetingApi(token) {
     create: (body) => call('', { method: 'POST', body }),
     schedule: (body) => call('/schedule', { method: 'POST', body }),
     detail: (id, signal) => call(roomPath(id), { signal }),
+    remove: (id) => call(`${roomPath(id)}/delete`, { method: 'POST' }),
     join: (id, signal) =>
       call(`${roomPath(id)}/join`, { method: 'POST', signal }),
     room: (id, signal) => call(`${roomPath(id)}/room`, { signal }),

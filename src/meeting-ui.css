@@ -893,11 +893,25 @@ button.primary:hover,
   grid-column: 1;
   justify-self: start;
 }
-.meeting-card > .button {
+.meeting-card-actions {
   grid-column: 2;
   grid-row: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.meeting-card-actions > .button {
   padding: 5px 16px;
   min-height: 30px;
+}
+.meeting-remove-button {
+  width: 36px;
+  min-height: 34px;
+  padding: 0;
+}
+.meeting-remove-button svg {
+  width: 16px;
+  height: 16px;
 }
 .meeting-card .copy-invite {
   grid-column: 2;

@@ -4,7 +4,7 @@ import { useAuth } from '../auth/context'
 import FormDialog from '../components/FormDialog'
 import CoHostPicker from '../components/CoHostPicker'
 import Icon from '../components/Icon'
-import { CopyInvite, Header, Notice } from '../components/Common'
+import { ConfirmDialog, CopyInvite, Header, Notice } from '../components/Common'
 import { formatSchedule, meetingIdFromInput, roleLabels } from '../utils/meeting'
 import {
   defaultScheduleStart,
@@ -24,6 +24,9 @@ export default function HomePage({ onCreated }) {
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [joinError, setJoinError] = useState('')
+  const [meetingToRemove, setMeetingToRemove] = useState(null)
+  const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState('')
   const [creating, setCreating] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
   const [showJoin, setShowJoin] = useState(false)
@@ -34,6 +37,7 @@ export default function HomePage({ onCreated }) {
   }, [])
   const load = useCallback(
     async (signal) => {
+      setLoading(true)
       try {
         setMeetings(await api.list(signal))
         setError('')
@@ -128,6 +132,26 @@ export default function HomePage({ onCreated }) {
     } catch (error) {
       setJoinError(error.message)
     }
+  }
+  async function removeMeeting() {
+    if (!meetingToRemove || removing) return
+
+    const { id } = meetingToRemove
+    setRemoving(true)
+    setRemoveError('')
+    try {
+      await api.remove(id)
+    } catch (error) {
+      if (error.status !== 404) {
+        setRemoveError(error.message)
+        return
+      }
+      setError(error.message)
+    } finally {
+      setRemoving(false)
+    }
+    setMeetings((previous) => previous.filter((meeting) => meeting.id !== id))
+    setMeetingToRemove(null)
   }
   return (
     <>
@@ -225,11 +249,10 @@ export default function HomePage({ onCreated }) {
                 </div>
                 <button
                   onClick={() => {
-                    setLoading(true)
                     setError('')
                     load()
                   }}
-                  disabled={loading}
+                  disabled={loading || Boolean(meetingToRemove)}
                 >
                   {loading ? 'Đang tải…' : '↻ Làm mới'}
                 </button>
@@ -253,12 +276,29 @@ export default function HomePage({ onCreated }) {
                       <span className="role-badge">
                         {roleLabels[meeting.myRole] || 'Thành viên'}
                       </span>
-                      <Link
-                        className="button primary"
-                        to={`/meeting/${encodeURIComponent(meeting.id)}`}
-                      >
-                        Vào
-                      </Link>
+                      <div className="meeting-card-actions">
+                        <Link
+                          className="button primary"
+                          to={`/meeting/${encodeURIComponent(meeting.id)}`}
+                        >
+                          Vào
+                        </Link>
+                        {meeting.myRole === 'host' && (
+                          <button
+                            type="button"
+                            className="meeting-remove-button"
+                            aria-label="Xoá cuộc họp"
+                            title="Xoá cuộc họp"
+                            disabled={removing}
+                            onClick={() => {
+                              setRemoveError('')
+                              setMeetingToRemove(meeting)
+                            }}
+                          >
+                            <Icon name="trash" />
+                          </button>
+                        )}
+                      </div>
                       <CopyInvite id={meeting.id} compact />
                     </article>
                   ))}
@@ -278,6 +318,16 @@ export default function HomePage({ onCreated }) {
             </section>
           </section>
         </div>
+        {meetingToRemove && (
+          <ConfirmDialog
+            title={`Xoá cuộc họp «${meetingToRemove.title}»?`}
+            description="Cuộc họp sẽ bị gỡ khỏi danh sách; nếu đang diễn ra, mọi người sẽ bị ngắt. Bản ghi hình vẫn được giữ."
+            busy={removing}
+            error={removeError}
+            onConfirm={removeMeeting}
+            onClose={() => setMeetingToRemove(null)}
+          />
+        )}
         {showCreate && (
           <FormDialog
             title="Cuộc họp mới"

@@ -11,6 +11,7 @@ const paths = {
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   speaker: 'M3 3h18v12H3zM3 19h4v3H3zm7 0h4v3h-4zm7 0h4v3h-4z',
   close: 'm6 6 12 12M6 18 18 6',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   leave: 'M10 4H3v16h7m4-12 4 4-4 4m-6-4h13',
   link: 'm10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0',
   plus: 'M12 4v16M4 12h16',

@@ -56,6 +56,7 @@ Tự đăng ký luôn là `basic`. Hạng đổi có hiệu lực ngay ở reque
    - **Cuộc họp có hạn** (`meeting.expiresAt` khác null): hiện đồng hồ đếm ngược tới `expiresAt` cho mọi người trong phòng, báo trước khi còn 2 phút. Hết giờ server xoá phòng LiveKit (trễ tối đa ~30 giây): client nhận `DisconnectReason.ROOM_DELETED` như khi admin kết thúc. Sau `expiresAt`, `join`/`guest` trả 404 "Cuộc họp đã kết thúc" và `GET /meetings/:id` trả `status: "ended"`.
 5. **Token LiveKit hết hạn** (`expiresAt` của join): gọi lại `join` để lấy token mới.
 6. **Rời phòng**: chỉ cần ngắt LiveKit. **Kết thúc cho mọi người** (admin): `DELETE /meetings/:id`.
+7. **Xoá cuộc họp** (chỉ chủ trì, `myRole === 'host'`): `POST /meetings/:id/delete` → `{ id, deletedAt, applied }`. Dùng để dọn danh sách "Cuộc họp của tôi"; xác nhận trước khi gọi. Cuộc họp đang diễn ra thì bị kết thúc cho mọi người (client trong phòng nhận `DisconnectReason.ROOM_DELETED`). Sau khi xoá, `GET /meetings/:id`, `join`, `guest`... trả 404 "Cuộc họp không tồn tại" và cuộc họp không còn trong `GET /meetings`. Bản ghi hình vẫn giữ ở trang Bản ghi. Người không phải chủ trì nhận 403 "Chỉ chủ trì được xoá cuộc họp"; token khách không gọi được.
 
 ## 4. API
 
@@ -170,6 +171,7 @@ Tài khoản đầu tiên tạo bằng lệnh ở backend (`npm run user:create`
 | `PATCH` | `/meetings/:id/settings` | Một hoặc nhiều trường của `settings` | `{ settings, admitted: userId[], applied }` |
 | `PUT` | `/meetings/:id/host/:userId` | | **Chỉ host**: chuyển chủ trì cho tài khoản đã được vào (khách: 409), host cũ thành cohost. `{ previousHost, host }` |
 | `DELETE` | `/meetings/:id` | | Kết thúc cho mọi người |
+| `POST` | `/meetings/:id/delete` | | **Chỉ host, chỉ tài khoản**: xoá cuộc họp khỏi danh sách (đang diễn ra thì kết thúc luôn). `{ id, deletedAt, applied }`; sau đó mọi API trả 404 |
 
 Ý nghĩa của `PATCH /settings`:
 
