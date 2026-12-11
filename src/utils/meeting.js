@@ -4,6 +4,34 @@ export const roleLabels = {
   participant: 'Người tham gia',
 }
 export const isAdmin = (role) => role === 'host' || role === 'cohost'
+
+export function previewMediaPermissions(admission, identityId) {
+  const person =
+    admission?.participants?.find((item) => item.userId === identityId) ||
+    admission?.participant
+  const admin = isAdmin(admission?.role || admission?.meeting?.myRole)
+  // Token chỉ dùng để khóa nút ở màn xem trước; quyền publish thật do server và SDK kiểm soát.
+  let grants = {}
+  if (admission?.token) {
+    try {
+      const payload = admission.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+      grants = JSON.parse(atob(payload)).video || {}
+    } catch {
+      /* Token không giải mã được thì bỏ qua. */
+    }
+  }
+  const allowed = (setting, source) =>
+    person?.canPublish !== false &&
+    grants.canPublish !== false &&
+    (admin || admission?.meeting?.settings?.[setting] !== false) &&
+    (!grants.canPublishSources?.length || grants.canPublishSources.includes(source))
+  return {
+    person,
+    micAllowed: allowed('allowMicrophone', 'microphone'),
+    cameraAllowed: allowed('allowCamera', 'camera'),
+  }
+}
+
 export const memberPath = (userId, action) =>
   `/members/${encodeURIComponent(userId)}/${action}`
 

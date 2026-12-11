@@ -467,6 +467,11 @@ button.primary:hover,
 .background-effect-heading button {
   padding: 6px;
 }
+.background-effect-status,
+.gate-card .background-effect-status {
+  margin: 0;
+  color: inherit;
+}
 .background-effect-dialog fieldset {
   min-width: 0;
   padding: 0;
@@ -1089,6 +1094,7 @@ button.primary:hover,
   object-fit: cover;
   transform: scaleX(-1);
 }
+.preview-video[hidden],
 .preview-video video[hidden] {
   display: none;
 }
@@ -1387,6 +1393,21 @@ button.primary:hover,
   display: block;
   color: #bbb;
   margin-bottom: 18px;
+}
+.gate-camera-preview {
+  width: min(100%, 320px);
+  margin-inline: auto;
+}
+.gate-camera-preview .preview-video {
+  width: 100%;
+}
+.gate-camera-preview .preview-controls {
+  gap: 8px;
+  margin: 12px 0;
+}
+.gate-camera-preview .preview-controls > button {
+  max-width: 100%;
+  white-space: normal;
 }
 .gate-card .button-row:empty {
   margin: 14px 0;

@@ -5,11 +5,13 @@ import { AudioPresets, DisconnectReason, VideoPresets } from 'livekit-client'
 import { useAuth } from '../auth/context'
 import { useBackgroundPreference } from '../hooks/useBackgroundEffect'
 import { Header, Notice } from '../components/Common'
+import CameraPreview from '../components/CameraPreview'
 import MeetingRoom from '../components/MeetingRoom'
 import MeetingPreview from '../components/MeetingPreview'
 import {
   formatSchedule,
   meetingErrorStatus,
+  previewMediaPermissions,
   untilStart,
 } from '../utils/meeting'
 
@@ -57,9 +59,25 @@ const statusCopy = {
   error: ['Chưa thể vào cuộc họp', ''],
 }
 
+function WaitingCameraPreview({ cameraAllowed, background }) {
+  const [camera, setCamera] = useState(false)
+  return (
+    <>
+      <CameraPreview
+        compact
+        camera={camera && cameraAllowed}
+        cameraAllowed={cameraAllowed}
+        onToggle={setCamera}
+        background={background}
+      />
+      <Notice kind="info">{background.message}</Notice>
+    </>
+  )
+}
+
 export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
   const { id } = useParams()
-  const { api, session, guestAdmission, autoEnter } = useAuth()
+  const { api, session, identityId, guestAdmission, autoEnter } = useAuth()
   const [initial] = useState(
     () =>
       guestAdmission ||
@@ -79,7 +97,7 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
       : null,
   )
   const [status, setStatus] = useState(initial?.status || 'loading')
-  const background = useBackgroundPreference(status === 'admitted')
+  const background = useBackgroundPreference(status !== 'ended' && status !== 'left')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [generation, setGeneration] = useState(0)
@@ -403,6 +421,10 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
               <span className="status-online" role="status">
                 Đang chờ duyệt
               </span>
+              <WaitingCameraPreview
+                cameraAllowed={previewMediaPermissions(admission, identityId).cameraAllowed}
+                background={background}
+              />
               <button onClick={() => stop('left')}>Hủy chờ</button>
             </>
           )}

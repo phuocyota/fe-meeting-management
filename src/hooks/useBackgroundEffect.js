@@ -9,7 +9,10 @@ import {
 
 export function useBackgroundPreference(enabled) {
   const [value, setValue] = useState(() => readBackgroundEffect())
-  const [library, setLibrary] = useState(null)
+  const [{ library, availability }, setSupport] = useState({
+    library: null,
+    availability: 'loading',
+  })
   const [message, setMessage] = useState('')
 
   const select = useCallback((next) => {
@@ -31,21 +34,26 @@ export function useBackgroundPreference(enabled) {
   }, [])
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || availability !== 'loading') return
     let active = true
     import('@livekit/track-processors')
       .then((module) => {
-        if (active && module.supportsBackgroundProcessors()) setLibrary(module)
+        if (!active) return
+        const supported = module.supportsBackgroundProcessors()
+        setSupport({
+          library: supported ? module : null,
+          availability: supported ? 'ready' : 'unsupported',
+        })
       })
       .catch(() => {
-        if (active) setMessage('Chưa tải được tính năng hiệu ứng nền.')
+        if (active) setSupport({ library: null, availability: 'error' })
       })
     return () => {
       active = false
     }
-  }, [enabled])
+  }, [enabled, availability])
 
-  return { value, library, message, select, resetAfterError }
+  return { value, library, availability, message, select, resetAfterError }
 }
 
 async function removeProcessor(state) {
@@ -119,7 +127,7 @@ export function useBackgroundEffect(track, { library, value, resetAfterError }) 
         throw error
       }
     }).catch(() => {
-      if (active) resetAfterError()
+      if (active && track?.mediaStreamTrack.readyState === 'live') resetAfterError()
     })
     return () => {
       active = false

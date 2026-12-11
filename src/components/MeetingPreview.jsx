@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { LocalVideoTrack } from 'livekit-client'
+import { useRef, useState } from 'react'
 import { useAuth } from '../auth/context'
-import { useBackgroundEffect } from '../hooks/useBackgroundEffect'
-import { isAdmin } from '../utils/meeting'
+import { usePreviewCapture } from '../hooks/usePreviewCapture'
+import { previewMediaPermissions } from '../utils/meeting'
 import { Brand, Notice, ThemeToggle } from './Common'
-import BackgroundEffectMenu from './BackgroundEffectMenu'
+import CameraPreview from './CameraPreview'
 import DevicePicker from './DevicePicker'
 import Icon from './Icon'
 
@@ -22,14 +21,9 @@ export default function MeetingPreview({
     audioDevice: '',
     videoDevice: '',
   })
-  const [message, setMessage] = useState('')
-  const [previewTrack, setPreviewTrack] = useState(null)
-  const video = useRef(null)
-  const streams = useRef(new Set())
-  const ready = useRef({ audio: false, video: false })
-  const person =
-    admission.participants?.find((item) => item.userId === identityId) ||
-    admission.participant
+  const [micMessage, setMicMessage] = useState('')
+  const cameraPreview = useRef(null)
+  const { person, micAllowed, cameraAllowed } = previewMediaPermissions(admission, identityId)
   const name =
     session?.user.name ||
     admission.guest?.name ||
@@ -44,131 +38,23 @@ export default function MeetingPreview({
     })() ||
     person?.name ||
     'Bạn'
-  const admin = isAdmin(admission.role || admission.meeting.myRole)
-  // Token grants are read only to constrain the preview; the server/SDK remains authoritative.
-  let grants = {}
-  try {
-    grants =
-      JSON.parse(
-        atob(
-          admission.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'),
-        ),
-      ).video || {}
-  } catch {
-    /* Opaque tokens are supported. */
-  }
-  const allowed = (setting, source) =>
-    person?.canPublish !== false &&
-    grants.canPublish !== false &&
-    (admin || admission.meeting.settings?.[setting] !== false) &&
-    (!grants.canPublishSources?.length ||
-      grants.canPublishSources.includes(source))
-  const micAllowed = allowed('allowMicrophone', 'microphone')
-  const cameraAllowed = allowed('allowCamera', 'camera')
   const audio = choices.audio && micAllowed
   const camera = choices.video && cameraAllowed
-  useBackgroundEffect(camera ? previewTrack : null, background)
-  useEffect(() => {
-    let active = true
-    let capturedCamera
-    const stream = []
-    const streamSet = streams.current
-    const element = video.current
-    ready.current = { audio: false, video: false }
-    if (audio || camera) {
-      const media = navigator.mediaDevices
-      if (!media?.getUserMedia) {
-        Promise.resolve().then(() => {
-          if (active)
-            setMessage(
-              'Không có thiết bị khả dụng. Bạn vẫn có thể vào cuộc họp.',
-            )
-          if (active)
-            setChoices((previous) => ({
-              ...previous,
-              audio: false,
-              video: false,
-            }))
-        })
-      } else {
-        // Separate requests let a missing mic coexist with a working camera, and vice versa.
-        const capture = (options, kind) =>
-          media.getUserMedia(options).then((item) => {
-            if (!active) {
-              item.getTracks().forEach((track) => track.stop())
-              return item
-            }
-            streamSet.add(item)
-            stream.push(item)
-            if (kind === 'video' && element) {
-              const rawTrack = item.getVideoTracks()[0]
-              capturedCamera = new LocalVideoTrack(rawTrack, rawTrack.getConstraints(), true)
-              capturedCamera.attach(element)
-              setPreviewTrack(capturedCamera)
-            }
-            ready.current[kind] = true
-            return item
-          })
-        Promise.allSettled([
-          audio
-            ? capture(
-                {
-                  audio: choices.audioDevice
-                    ? { deviceId: { exact: choices.audioDevice } }
-                    : true,
-                },
-                'audio',
-              )
-            : null,
-          camera
-            ? capture(
-                {
-                  video: choices.videoDevice
-                    ? { deviceId: { exact: choices.videoDevice } }
-                    : true,
-                },
-                'video',
-              )
-            : null,
-        ]).then((results) => {
-          if (!active) return
-          if (results.some((result) => result.status === 'rejected')) {
-            setChoices((previous) => ({
-              ...previous,
-              audio: results[0].status === 'rejected' ? false : previous.audio,
-              video: results[1].status === 'rejected' ? false : previous.video,
-            }))
-          }
-          setMessage(
-            results.some((result) => result.status === 'rejected')
-              ? 'Chưa truy cập được camera hoặc micro. Kiểm tra quyền thiết bị; bạn vẫn có thể vào cuộc họp.'
-              : '',
-          )
-        })
-      }
-    }
-    return () => {
-      active = false
-      if (capturedCamera) {
-        capturedCamera.detach(element)
-        capturedCamera.stop()
-      }
-      stream?.forEach((item) => {
-        if (streamSet.delete(item))
-          item.getTracks().forEach((track) => track.stop())
-      })
-      if (element) element.srcObject = null
-    }
-  }, [audio, camera, choices.audioDevice, choices.videoDevice])
+  const mic = usePreviewCapture({
+    kind: 'audio',
+    enabled: audio,
+    deviceId: choices.audioDevice,
+    onResult: (error) => {
+      setMicMessage(error)
+      if (error) setChoices((previous) => ({ ...previous, audio: false }))
+    },
+  })
+
   function enter() {
-    streams.current.forEach((stream) =>
-      stream.getTracks().forEach((track) => track.stop()),
-    )
-    streams.current.clear()
     onEnter({
       ...choices,
-      audio: audio && ready.current.audio,
-      video: camera && ready.current.video,
+      audio: mic.stop(),
+      video: cameraPreview.current.stop(),
     })
   }
   return (
@@ -178,40 +64,26 @@ export default function MeetingPreview({
       <section className="preview-content">
         <h1>{admission.meeting.title}</h1>
         <p>Kiểm tra âm thanh và video trước khi vào</p>
-        <div className="preview-video-space">
-          <div className="preview-video">
-            <video ref={video} autoPlay playsInline muted hidden={!camera} />
-            {!camera && <strong>{name}</strong>}
-            <span className="preview-name">{name}</span>
-            <div className="preview-controls">
-              <button
-                aria-pressed={audio}
-                disabled={!micAllowed}
-                title={
-                  !micAllowed ? 'Chủ trì đã khóa quyền bật micro' : undefined
-                }
-                onClick={() => setChoices({ ...choices, audio: !audio })}
-              >
-                <Icon name="mic" off={!audio} />
-                {audio ? 'Tắt tiếng' : 'Bật tiếng'}
-              </button>
-              <button
-                aria-pressed={camera}
-                disabled={!cameraAllowed}
-                title={
-                  !cameraAllowed
-                    ? 'Chủ trì đã khóa quyền bật camera'
-                    : undefined
-                }
-                onClick={() => setChoices({ ...choices, video: !camera })}
-              >
-                <Icon name="camera" off={!camera} />
-                {camera ? 'Tắt video' : 'Bật video'}
-              </button>
-              <BackgroundEffectMenu background={background} disabled={!cameraAllowed} />
-            </div>
-          </div>
-        </div>
+        <CameraPreview
+          ref={cameraPreview}
+          camera={camera}
+          cameraAllowed={cameraAllowed}
+          deviceId={choices.videoDevice}
+          onToggle={(video) => setChoices((previous) => ({ ...previous, video }))}
+          background={background}
+          name={name}
+        >
+          <button
+            type="button"
+            aria-pressed={audio}
+            disabled={!micAllowed}
+            title={!micAllowed ? 'Chủ trì đã khóa quyền bật micro' : undefined}
+            onClick={() => setChoices({ ...choices, audio: !audio })}
+          >
+            <Icon name="mic" off={!audio} />
+            {audio ? 'Tắt tiếng' : 'Bật tiếng'}
+          </button>
+        </CameraPreview>
         {(!micAllowed || !cameraAllowed) && (
           <p className="small">
             Chủ trì đã khóa{' '}
@@ -241,7 +113,7 @@ export default function MeetingPreview({
           Tên hiển thị
           <input value={name} readOnly />
         </label>
-        <Notice kind="info">{message}</Notice>
+        <Notice kind="info">{micMessage}</Notice>
         <Notice kind="info">{background.message}</Notice>
         {statusNotice}
         <div className="button-row">

@@ -2,20 +2,24 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { BACKGROUND_OPTIONS, isBackgroundImage, NO_BACKGROUND } from '../utils/backgroundEffect'
 import Icon from './Icon'
 
+const availabilityMessages = {
+  loading: 'Đang tải hiệu ứng nền…',
+  unsupported: 'Trình duyệt này chưa hỗ trợ hiệu ứng nền. Hãy dùng Chrome, Edge hoặc Safari bản mới trên máy tính.',
+  error: 'Chưa tải được hiệu ứng nền. Hãy tải lại trang để thử lại.',
+}
+
 export default function BackgroundEffectMenu({ background, disabled, toolbar = false }) {
   const dialog = useRef(null)
   const fileInput = useRef(null)
   const reader = useRef(null)
   const title = useId()
   const [error, setError] = useState('')
-  const { value, library, select } = background
+  const { value, library, availability, select } = background
 
   useEffect(() => () => reader.current?.abort(), [])
   useEffect(() => {
     if (disabled) dialog.current?.close()
   }, [disabled])
-
-  if (!library) return null
 
   function choose(next) {
     select(next)
@@ -71,10 +75,14 @@ export default function BackgroundEffectMenu({ background, disabled, toolbar = f
         }}
       >
         <Icon name="background" />
-        <span className="toolbar-label">
-          <span className="label-full">Hiệu ứng nền</span>
-          <span className="label-compact" aria-hidden="true" data-label="Nền" />
-        </span>
+        {toolbar ? (
+          <span className="toolbar-label">
+            <span className="label-full">Hiệu ứng nền</span>
+            <span className="label-compact" aria-hidden="true" data-label="Nền" />
+          </span>
+        ) : (
+          <span>Hiệu ứng nền</span>
+        )}
       </button>
       <dialog
         ref={dialog}
@@ -95,30 +103,36 @@ export default function BackgroundEffectMenu({ background, disabled, toolbar = f
             <Icon name="close" />
           </button>
         </div>
-        <fieldset disabled={disabled} aria-label="Chọn hiệu ứng nền">
-          <div className="background-effect-options">
-            {BACKGROUND_OPTIONS.map(({ id, label, imagePath }) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={value === id}
-                onClick={() => choose(id)}
-              >
-                {imagePath && <img src={imagePath} alt="" loading="lazy" />}
-                {label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="background-effect-file"
-            onClick={() => fileInput.current.click()}
-          >
-            Tải ảnh của tôi lên{isBackgroundImage(value) && ' (đang dùng)'}
-          </button>
-          <input ref={fileInput} type="file" accept="image/*" onChange={readImage} hidden />
-          {error && <p role="alert">{error}</p>}
-        </fieldset>
+        {library ? (
+          <fieldset disabled={disabled} aria-label="Chọn hiệu ứng nền">
+            <div className="background-effect-options">
+              {BACKGROUND_OPTIONS.map(({ id, label, imagePath }) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={value === id}
+                  onClick={() => choose(id)}
+                >
+                  {imagePath && <img src={imagePath} alt="" loading="lazy" />}
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="background-effect-file"
+              onClick={() => fileInput.current.click()}
+            >
+              Tải ảnh của tôi lên{isBackgroundImage(value) && ' (đang dùng)'}
+            </button>
+            <input ref={fileInput} type="file" accept="image/*" onChange={readImage} hidden />
+            {error && <p role="alert">{error}</p>}
+          </fieldset>
+        ) : (
+          <p className="background-effect-status" role="status">
+            {availabilityMessages[availability]}
+          </p>
+        )}
       </dialog>
     </>
   )

@@ -352,15 +352,14 @@ textarea:focus {
 }
 .preview-video .preview-controls {
   position: absolute;
-  left: 50%;
+  inset-inline: 0;
   bottom: 16px;
-  transform: translateX(-50%);
   display: flex;
   gap: 12px;
   margin: 0;
   z-index: 2;
 }
-.preview-video .preview-controls button {
+.preview-video .preview-controls > button {
   width: 52px;
   height: 52px;
   min-height: 52px;
@@ -373,14 +372,14 @@ textarea:focus {
   color: #fff;
   backdrop-filter: blur(6px);
 }
-.preview-video .preview-controls button:hover:not(:disabled) {
+.preview-video .preview-controls > button:hover:not(:disabled) {
   background: rgb(80 84 92 / 95%);
 }
-.preview-video .preview-controls button[aria-pressed='false'] {
+.preview-video .preview-controls > button[aria-pressed='false']:not(.background-effect-trigger) {
   background: var(--danger);
   border-color: var(--danger);
 }
-.preview-video .preview-controls button[aria-pressed='false'] svg {
+.preview-video .preview-controls > button[aria-pressed='false'] svg {
   color: #fff;
 }
 .preview-video .preview-controls svg {

@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
+import { BACKGROUND_STORAGE_KEY } from '../src/utils/backgroundEffect.js'
 const dom = new JSDOM('<!doctype html><div id="root"></div>', {
   url: 'http://localhost/meeting/test-room',
   pretendToBeVisual: true,
@@ -87,6 +88,13 @@ let guestExpired = false
 let profile = { id: 'self', name: 'Nguyễn Minh Anh', username: 'tester', role: 'admin' }
 let signupProfile = { id: 'new-self', name: 'Lan Nguyễn', username: 'lan.nguyen', role: 'basic' }
 let signupConflict = true
+let backgroundSupported = false
+let finishBackgroundLoad
+const backgroundLoad = new Promise((resolve) => { finishBackgroundLoad = resolve })
+globalThis.loadSmokeBackgroundLibrary = async () => {
+  await backgroundLoad
+  return { supportsBackgroundProcessors: () => backgroundSupported }
+}
 let cohost = { id: 'cohost', name: 'Đồng chủ trì An', username: 'an', role: 'basic' }
 let connectedRoom
 const { AudioPresets, Room, RoomEvent, ConnectionState, Track } = await import('livekit-client')
@@ -356,7 +364,59 @@ const vite = await createServer({
   root: process.cwd(),
   envDir: new URL('.', import.meta.url).pathname,
   server: { middlewareMode: true, hmr: false, ws: false },
+  plugins: [{
+    name: 'mock-background-library',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/src/hooks/useBackgroundEffect.js')) return
+      return code.replace(
+        "import('@livekit/track-processors')",
+        'globalThis.loadSmokeBackgroundLibrary()',
+      )
+    },
+  }],
   appType: 'custom',
+})
+let stoppedTracks = 0
+const requested = []
+globalThis.HTMLVideoElement = dom.window.HTMLVideoElement
+globalThis.HTMLAudioElement = dom.window.HTMLAudioElement
+dom.window.HTMLMediaElement.prototype.play = async function () {}
+class PreviewMediaStream {
+  constructor(tracks = []) {
+    this.tracks = [...tracks]
+  }
+  getTracks() { return [...this.tracks] }
+  getVideoTracks() { return this.tracks.filter((track) => track.kind === 'video') }
+  getAudioTracks() { return this.tracks.filter((track) => track.kind === 'audio') }
+  addTrack(track) { this.tracks.push(track) }
+  removeTrack(track) { this.tracks = this.tracks.filter((item) => item !== track) }
+}
+globalThis.MediaStream = PreviewMediaStream
+const makeStream = (kind) => {
+  const track = Object.assign(new dom.window.EventTarget(), {
+    kind,
+    readyState: 'live',
+    getConstraints: () => ({}),
+    stop: () => {
+      stoppedTracks++
+      track.readyState = 'ended'
+    },
+  })
+  return new PreviewMediaStream([track])
+}
+Object.defineProperty(navigator, 'mediaDevices', {
+  configurable: true,
+  value: {
+    enumerateDevices: async () => [
+      { kind: 'audioinput', deviceId: 'mic-1', label: 'Micro thử nghiệm' },
+      { kind: 'videoinput', deviceId: 'cam-1', label: 'Camera thử nghiệm' },
+    ],
+    getUserMedia: async (options) => {
+      requested.push(options)
+      return makeStream(options.video ? 'video' : 'audio')
+    },
+  },
 })
 let root
 try {
@@ -439,6 +499,27 @@ try {
     'pending after login return redirect',
   )
   assert.equal(window.location.pathname, '/meeting/test-room')
+  assert.ok(button('Xem trước camera') && !button('Xem trước camera').disabled)
+  assert.ok(document.querySelector('.gate-camera-preview video').hidden)
+  assert.equal(requested.length, 0, 'waiting does not request media automatically')
+  assert.ok(button('Hiệu ứng nền') && !button('Hiệu ứng nền').disabled)
+  button('Hiệu ứng nền').click()
+  const backgroundDialog = document.querySelector('.background-effect-dialog[open]')
+  assert.match(backgroundDialog.textContent, /Đang tải hiệu ứng nền…/)
+  finishBackgroundLoad()
+  await until(
+    () => backgroundDialog.textContent.includes('Trình duyệt này chưa hỗ trợ hiệu ứng nền.'),
+    'pending dialog updates when the browser does not support background effects',
+  )
+  assert.ok(!button('Hiệu ứng nền').disabled)
+  backgroundDialog.querySelector('[aria-label="Đóng hiệu ứng nền"]').click()
+  assert.equal(requested.length, 0, 'opening background options does not request media')
+  button('Xem trước camera').click()
+  await until(
+    () => document.querySelector('.gate-camera-preview video').srcObject,
+    'waiting room camera attaches after explicit request',
+  )
+  assert.deepEqual(requested, [{ video: true }])
   const first = calls.filter((c) => c.url.endsWith('/join')).length
   await wait(4250)
   assert.ok(
@@ -447,6 +528,7 @@ try {
   )
   button('Hủy chờ').click()
   await until(() => body().includes('Bạn đã rời cuộc họp'), 'cancel')
+  await until(() => stoppedTracks === 1, 'leaving the waiting room stops its camera')
   const stopped = calls.length
   await wait(4250)
   assert.equal(calls.length, stopped, 'cancel must stop polling')
@@ -505,6 +587,14 @@ try {
   ).length
   document.querySelector('a[href="/meeting/test-room"]').click()
   await until(() => button('Vào cuộc họp'), 'admission enters preview')
+  button('Hiệu ứng nền').click()
+  await until(
+    () => document.querySelector('.background-effect-dialog[open]')?.textContent.includes(
+      'Trình duyệt này chưa hỗ trợ hiệu ứng nền.',
+    ),
+    'preview background dialog available in unsupported browser',
+  )
+  document.querySelector('[aria-label="Đóng hiệu ứng nền"]').click()
   await until(
     () =>
       calls.filter((call) => call.url.endsWith('/join')).length >=
@@ -1146,6 +1236,7 @@ try {
     'locked response has no token',
   )
   guestLocked = false
+  backgroundSupported = true
   document
     .querySelector('form')
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -1154,6 +1245,10 @@ try {
     JSON.parse(sessionStorage.getItem('guest:test-room')).accessToken,
     'guest-token',
   )
+  button('Hiệu ứng nền').click()
+  await until(() => button('Làm mờ nhẹ'), 'background options available while waiting')
+  button('Làm mờ nhẹ').click()
+  assert.equal(localStorage.getItem(BACKGROUND_STORAGE_KEY), 'blur-light')
   const guestJoins = calls.filter((call) => call.url.endsWith('/join')).length
   await wait(4250)
   assert.ok(
@@ -1162,8 +1257,11 @@ try {
   )
   joinStatus = 'admitted'
   await wait(4250)
+  await until(() => button('Vào cuộc họp'), 'guest enters device preview after approval')
+  assert.equal(button('Hiệu ứng nền').getAttribute('aria-pressed'), 'true')
   await enterPreview()
   await until(() => button('Rời'), 'guest admitted after polling')
+  assert.equal(button('Hiệu ứng nền').getAttribute('aria-pressed'), 'true')
   await until(
     () =>
       document
@@ -1264,6 +1362,35 @@ try {
     afterGuestCancel,
     'guest cancellation stops polling',
   )
+  // A named link still bypasses the device preview and restores the saved preference.
+  root.unmount()
+  sessionStorage.removeItem('guest:test-room')
+  backgroundSupported = false
+  window.history.replaceState(null, '', '/meeting/test-room?name=Lan%20Nguy%E1%BB%85n')
+  joinStatus = 'admitted'
+  root = createRoot(document.getElementById('root'))
+  root.render(React.createElement(React.StrictMode, null, React.createElement(App)))
+  await until(() => button('Xem trước camera'), 'named guest still waits for approval')
+  const beforeApprovalStop = stoppedTracks
+  button('Xem trước camera').click()
+  await until(
+    () => document.querySelector('.gate-camera-preview video').srcObject,
+    'named guest can preview the camera while waiting',
+  )
+  await wait(4250)
+  await until(() => button('Rời'), 'named guest auto-enters after approval')
+  assert.equal(button('Vào cuộc họp'), undefined)
+  assert.ok(button('Bật video'), 'named guest enters with camera off')
+  assert.equal(stoppedTracks, beforeApprovalStop + 1, 'approval stops the waiting camera')
+  assert.equal(document.querySelector('.toolbar-button.background-effect-trigger').getAttribute('aria-pressed'), 'true')
+  button('Hiệu ứng nền').click()
+  await until(
+    () => document.querySelector('.background-effect-dialog[open]')?.textContent.includes(
+      'Trình duyệt này chưa hỗ trợ hiệu ứng nền.',
+    ),
+    'named guest toolbar dialog available in unsupported browser',
+  )
+
   // Exercise preview permission boundaries and media lifecycle independently of sockets.
   root.unmount()
   const { default: MeetingPreview } = await vite.ssrLoadModule(
@@ -1273,47 +1400,8 @@ try {
   const { MemoryRouter } = await import('react-router-dom')
   let entered
   let selectedBackground
-  let stoppedTracks = 0
-  let requested = []
-  globalThis.HTMLVideoElement = dom.window.HTMLVideoElement
-  globalThis.HTMLAudioElement = dom.window.HTMLAudioElement
-  dom.window.HTMLMediaElement.prototype.play = async function () {}
-  class PreviewMediaStream {
-    constructor(tracks = []) {
-      this.tracks = [...tracks]
-    }
-    getTracks() { return [...this.tracks] }
-    getVideoTracks() { return this.tracks.filter((track) => track.kind === 'video') }
-    getAudioTracks() { return this.tracks.filter((track) => track.kind === 'audio') }
-    addTrack(track) { this.tracks.push(track) }
-    removeTrack(track) { this.tracks = this.tracks.filter((item) => item !== track) }
-  }
-  globalThis.MediaStream = PreviewMediaStream
-  const makeStream = (kind) => {
-    const track = Object.assign(new dom.window.EventTarget(), {
-      kind,
-      readyState: 'live',
-      getConstraints: () => ({}),
-      stop: () => {
-        stoppedTracks++
-        track.readyState = 'ended'
-      },
-    })
-    return new PreviewMediaStream([track])
-  }
-  Object.defineProperty(navigator, 'mediaDevices', {
-    configurable: true,
-    value: {
-      enumerateDevices: async () => [
-        { kind: 'audioinput', deviceId: 'mic-1', label: 'Micro thử nghiệm' },
-        { kind: 'videoinput', deviceId: 'cam-1', label: 'Camera thử nghiệm' },
-      ],
-      getUserMedia: async (options) => {
-        requested.push(options)
-        return makeStream(options.video ? 'video' : 'audio')
-      },
-    },
-  })
+  requested.length = 0
+  stoppedTracks = 0
   function renderPreview(
     settings = {},
     token = 'opaque',
@@ -1419,7 +1507,7 @@ try {
     'cam-1',
     'selected device is passed to room',
   )
-  assert.ok(stoppedTracks >= 3, 'preview tracks stop on reconfigure and entry')
+  assert.equal(stoppedTracks, 2, 'preview camera and mic both stop on entry')
   root.unmount()
   navigator.mediaDevices.getUserMedia = async () => {
     throw new Error('NotAllowedError')
@@ -1487,9 +1575,13 @@ try {
   console.log(
     'PASS React DOM: username login/return link; account create/update/current password; user search/cohost selection/create admission; guest name/locked/poll/admit/session resume/per-meeting tokens/401/route isolation; API names and guest badges in tiles/people/lobby; admin guest boundaries; gallery/speaker/highlight; panels/chat unread/lobby and permission toasts; settings/realtime/media permissions/hand; leave menu outside click/Escape/cancel/confirmed DELETE; leave/kick/token renewal including preview/ended/account 401; preview device selection, permission grants, denied capture, choices and track cleanup including late resolution; Enter chat submission.',
   )
+  console.log(
+    'PASS background dialog during loading and without browser support; waiting camera opt-in and cleanup on cancel/approval; saved preference across waiting, preview and toolbar; named link auto-entry.',
+  )
 } finally {
   root?.unmount()
   await vite.close()
   Room.prototype.on = originalOn
   dom.window.close()
+  delete globalThis.loadSmokeBackgroundLibrary
 }
