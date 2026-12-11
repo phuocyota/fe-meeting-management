@@ -436,6 +436,71 @@ button.primary:hover,
   border: 1px solid #555;
   border-radius: 4px;
 }
+.background-effect-dialog {
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.background-effect-dialog::backdrop {
+  background: #0004;
+}
+.background-effect-heading,
+.background-effect-options {
+  display: grid;
+  gap: 8px;
+}
+.background-effect-heading {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.background-effect-heading h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.background-effect-heading button {
+  padding: 6px;
+}
+.background-effect-dialog fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.background-effect-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.background-effect-options button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px;
+  white-space: normal;
+  font-size: 12px;
+}
+.background-effect-options button[aria-pressed='true'] {
+  border-color: currentColor;
+  background: var(--surface-2);
+  font-weight: 700;
+}
+.background-effect-options img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.background-effect-file {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  font-size: 13px;
+}
 .leave-group {
   display: flex;
   align-items: center;
@@ -1039,18 +1104,19 @@ button.primary:hover,
   font-size: 12px;
 }
 .preview-controls {
+  flex-wrap: wrap;
   display: flex;
   justify-content: center;
   gap: 12px;
   margin: 16px 0;
 }
-.preview-controls button,
+.preview-controls > button,
 .preview-content .button-row > button:not(.primary) {
   background: #333;
   border-color: #555;
   color: #eee;
 }
-.preview-controls button[aria-pressed='false'] svg {
+.preview-controls > button[aria-pressed='false']:not(.background-effect-trigger) svg {
   color: #ff6565;
 }
 .preview-devices {
@@ -1412,6 +1478,9 @@ button.primary:hover,
     grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
     padding-inline: 12px;
     column-gap: 2px;
+  }
+  .control-bar:has(.background-effect-trigger) {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
   }
   .toolbar-scroll,
   .media-controls,

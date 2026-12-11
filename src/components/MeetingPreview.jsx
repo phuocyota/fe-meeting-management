@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { LocalVideoTrack } from 'livekit-client'
 import { useAuth } from '../auth/context'
+import { useBackgroundEffect } from '../hooks/useBackgroundEffect'
 import { isAdmin } from '../utils/meeting'
 import { Brand, Notice, ThemeToggle } from './Common'
+import BackgroundEffectMenu from './BackgroundEffectMenu'
 import DevicePicker from './DevicePicker'
 import Icon from './Icon'
 
 export default function MeetingPreview({
   admission,
+  background,
   onEnter,
   onLeave,
   statusNotice,
@@ -19,6 +23,7 @@ export default function MeetingPreview({
     videoDevice: '',
   })
   const [message, setMessage] = useState('')
+  const [previewTrack, setPreviewTrack] = useState(null)
   const video = useRef(null)
   const streams = useRef(new Set())
   const ready = useRef({ audio: false, video: false })
@@ -62,8 +67,10 @@ export default function MeetingPreview({
   const cameraAllowed = allowed('allowCamera', 'camera')
   const audio = choices.audio && micAllowed
   const camera = choices.video && cameraAllowed
+  useBackgroundEffect(camera ? previewTrack : null, background)
   useEffect(() => {
     let active = true
+    let capturedCamera
     const stream = []
     const streamSet = streams.current
     const element = video.current
@@ -93,8 +100,13 @@ export default function MeetingPreview({
             }
             streamSet.add(item)
             stream.push(item)
+            if (kind === 'video' && element) {
+              const rawTrack = item.getVideoTracks()[0]
+              capturedCamera = new LocalVideoTrack(rawTrack, rawTrack.getConstraints(), true)
+              capturedCamera.attach(element)
+              setPreviewTrack(capturedCamera)
+            }
             ready.current[kind] = true
-            if (kind === 'video' && element) element.srcObject = item
             return item
           })
         Promise.allSettled([
@@ -137,6 +149,10 @@ export default function MeetingPreview({
     }
     return () => {
       active = false
+      if (capturedCamera) {
+        capturedCamera.detach(element)
+        capturedCamera.stop()
+      }
       stream?.forEach((item) => {
         if (streamSet.delete(item))
           item.getTracks().forEach((track) => track.stop())
@@ -192,6 +208,7 @@ export default function MeetingPreview({
                 <Icon name="camera" off={!camera} />
                 {camera ? 'Tắt video' : 'Bật video'}
               </button>
+              <BackgroundEffectMenu background={background} disabled={!cameraAllowed} />
             </div>
           </div>
         </div>
@@ -225,6 +242,7 @@ export default function MeetingPreview({
           <input value={name} readOnly />
         </label>
         <Notice kind="info">{message}</Notice>
+        <Notice kind="info">{background.message}</Notice>
         {statusNotice}
         <div className="button-row">
           <button onClick={onLeave}>Hủy</button>

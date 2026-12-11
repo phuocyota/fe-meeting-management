@@ -2,6 +2,7 @@ const paths = {
   calendar: 'M3 5h18v16H3zM3 10h18M7 2v6M17 2v6',
   mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0V5Zm-3 6v1a6 6 0 0 0 12 0v-1M12 18v4m-4 0h8',
   camera: 'M3 5h12v14H3zM15 10l6-4v12l-6-4',
+  background: 'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8h.01',
   people:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 4a4 4 0 0 1 0 8m6 9v-2a4 4 0 0 0-3-3.9M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   chat: 'M21 11a9 9 0 0 1-9 9H3l1.6-4.5A9 9 0 1 1 21 11ZM8 10h8m-8 4h5',

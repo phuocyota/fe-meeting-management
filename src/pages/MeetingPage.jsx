@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { LiveKitRoom } from '@livekit/components-react'
 import { AudioPresets, DisconnectReason, VideoPresets } from 'livekit-client'
 import { useAuth } from '../auth/context'
+import { useBackgroundPreference } from '../hooks/useBackgroundEffect'
 import { Header, Notice } from '../components/Common'
 import MeetingRoom from '../components/MeetingRoom'
 import MeetingPreview from '../components/MeetingPreview'
@@ -78,6 +79,7 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
       : null,
   )
   const [status, setStatus] = useState(initial?.status || 'loading')
+  const background = useBackgroundPreference(status === 'admitted')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [generation, setGeneration] = useState(0)
@@ -257,6 +259,7 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
     return (
       <MeetingPreview
         admission={admission}
+        background={background}
         onEnter={(choices) => setMediaChoices({ ...choices, generation })}
         onLeave={() => stop('left')}
         statusNotice={
@@ -309,9 +312,11 @@ export default function MeetingPage({ createdAdmission, onAdmissionUsed }) {
         <MeetingRoom
           id={id}
           admission={admission}
+          background={background}
           takeExpiryWarning={takeExpiryWarning}
           statusNotice={
             <>
+              <Notice kind="info">{background.message}</Notice>
               <Notice kind="warning">
                 {renewing && (
                   <>

@@ -12,8 +12,9 @@ import {
   useTracks,
   useSpeakingParticipants,
 } from '@livekit/components-react'
-import { ConnectionState, RoomEvent, Track } from 'livekit-client'
+import { ConnectionState, LocalVideoTrack, RoomEvent, Track } from 'livekit-client'
 import { useAuth } from '../auth/context'
+import { useBackgroundEffect } from '../hooks/useBackgroundEffect'
 import { useDisplayName } from '../hooks/useDisplayName'
 import { useRoomState } from '../hooks/useRoomState'
 import { useRecording } from '../hooks/useRecording'
@@ -21,6 +22,7 @@ import { RecordingButton, RecordingIndicator } from './RecordingControls'
 import { isAdmin, roleLabels } from '../utils/meeting'
 import { Avatar, CopyInvite, Notice, PopupMenu, ThemeToggle } from './Common'
 import AdminPanel from './AdminPanel'
+import BackgroundEffectMenu from './BackgroundEffectMenu'
 import Icon from './Icon'
 import DevicePicker from './DevicePicker'
 import ParticipantMedia from './ParticipantMedia'
@@ -480,6 +482,7 @@ function ParticipantsPanel({ view, id }) {
 export default function MeetingRoom({
   id,
   admission,
+  background,
   takeExpiryWarning,
   onLeave,
   onEnded,
@@ -489,6 +492,7 @@ export default function MeetingRoom({
   const room = useRoomContext()
   const connection = useConnectionState()
   const {
+    cameraTrack,
     localParticipant,
     isMicrophoneEnabled,
     isCameraEnabled,
@@ -574,6 +578,13 @@ export default function MeetingRoom({
       permissions.canPublishSources.includes(Track.sourceToProto(source)))
   const micAllowed = mediaAllowed('allowMicrophone', Track.Source.Microphone)
   const cameraAllowed = mediaAllowed('allowCamera', Track.Source.Camera)
+  const localCamera = cameraTrack?.track
+  const changeCamera = useBackgroundEffect(
+    cameraAllowed && isCameraEnabled && localCamera instanceof LocalVideoTrack
+      ? localCamera
+      : null,
+    background,
+  )
   const screenAllowed = mediaAllowed(
     'allowScreenShare',
     Track.Source.ScreenShare,
@@ -824,18 +835,17 @@ export default function MeetingRoom({
                         : 'videoinput'
                     }
                     disabled={!allowed}
-                    onChange={(deviceId) =>
-                      room
-                        .switchActiveDevice(
-                          source === Track.Source.Microphone
-                            ? 'audioinput'
-                            : 'videoinput',
+                    onChange={(deviceId) => {
+                      const switchDevice = () =>
+                        room.switchActiveDevice(
+                          source === Track.Source.Microphone ? 'audioinput' : 'videoinput',
                           deviceId || 'default',
                         )
-                        .catch(() =>
-                          report('Không chuyển được thiết bị.', 'error'),
-                        )
-                    }
+                      const switching = source === Track.Source.Camera
+                        ? changeCamera(switchDevice)
+                        : switchDevice()
+                      switching.catch(() => report('Không chuyển được thiết bị.', 'error'))
+                    }}
                   />
                   {source === Track.Source.Microphone && (
                     <DevicePicker
@@ -858,6 +868,7 @@ export default function MeetingRoom({
                 </PopupMenu>
               </span>
             ))}
+            <BackgroundEffectMenu background={background} disabled={!cameraAllowed} toolbar />
           </div>
           <div className="central-controls">
             <button

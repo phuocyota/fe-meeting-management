@@ -1272,19 +1272,34 @@ try {
   const { AuthContext } = await vite.ssrLoadModule('/src/auth/context.js')
   const { MemoryRouter } = await import('react-router-dom')
   let entered
+  let selectedBackground
   let stoppedTracks = 0
   let requested = []
+  globalThis.HTMLVideoElement = dom.window.HTMLVideoElement
+  globalThis.HTMLAudioElement = dom.window.HTMLAudioElement
+  dom.window.HTMLMediaElement.prototype.play = async function () {}
+  class PreviewMediaStream {
+    constructor(tracks = []) {
+      this.tracks = [...tracks]
+    }
+    getTracks() { return [...this.tracks] }
+    getVideoTracks() { return this.tracks.filter((track) => track.kind === 'video') }
+    getAudioTracks() { return this.tracks.filter((track) => track.kind === 'audio') }
+    addTrack(track) { this.tracks.push(track) }
+    removeTrack(track) { this.tracks = this.tracks.filter((item) => item !== track) }
+  }
+  globalThis.MediaStream = PreviewMediaStream
   const makeStream = (kind) => {
-    const track = {
+    const track = Object.assign(new dom.window.EventTarget(), {
+      kind,
+      readyState: 'live',
+      getConstraints: () => ({}),
       stop: () => {
         stoppedTracks++
+        track.readyState = 'ended'
       },
-    }
-    return {
-      getTracks: () => [track],
-      getVideoTracks: () => (kind === 'video' ? [track] : []),
-      getAudioTracks: () => (kind === 'audio' ? [track] : []),
-    }
+    })
+    return new PreviewMediaStream([track])
   }
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
@@ -1313,6 +1328,12 @@ try {
           AuthContext.Provider,
           { value: { session: { user: profile }, identityId: 'self' } },
           React.createElement(MeetingPreview, {
+            background: {
+              library: {},
+              value: 'off',
+              message: '',
+              select: (value) => { selectedBackground = value },
+            },
             admission: {
               meeting: {
                 ...meeting,
@@ -1336,6 +1357,7 @@ try {
     button('Bật tiếng').disabled && button('Bật video').disabled,
     'room restrictions disable preview controls',
   )
+  assert.equal(button('Hiệu ứng nền').disabled, true)
   button('Vào cuộc họp').click()
   assert.equal(entered.audio, false)
   assert.equal(entered.video, false)
@@ -1359,6 +1381,11 @@ try {
     () => button('Bật video') && !button('Bật video').disabled,
     'media preview',
   )
+  button('Hiệu ứng nền').click()
+  assert.ok(document.querySelector('.background-effect-dialog[open]'))
+  button('Làm mờ nhẹ').click()
+  assert.equal(selectedBackground, 'blur-light')
+  assert.equal(document.querySelector('.background-effect-dialog[open]'), null)
   await until(
     () =>
       document.querySelector(
